@@ -1,0 +1,18 @@
+# Python caches and environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local settings and credentials
+.env
+.env.*
+/my_config.json
+
+# Drafts, cached media, and generated output
+.cache/
+.projects/
+/clips/
+/clips_test/
+/test_input/*
+!/test_input/.gitkeep

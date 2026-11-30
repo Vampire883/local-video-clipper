@@ -1,0 +1,2792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Video Clipper</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c36e8'/%3E%3Cpath d='M8 10h16v12H8zM13 10v12m6-12v12' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem('vc-theme') || 'dark'; } catch {}
+</script>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #101015;
+  --panel: #18181f;
+  --surface: #212129;
+  --hover: #2a2934;
+  --line: #30303b;
+  --field-line: #414150;
+  --text: #f5f3fa;
+  --muted: #a5a2b4;
+  --muted-strong: #c5c1d1;
+  --accent: #c8abff;
+  --accent-fill: #7c36e8;
+  --accent-hover: #7130d5;
+  --accent-soft: #2f2345;
+  --accent-line: #634593;
+  --stage: #1e1e27;
+  --stage-dot: #2c2b37;
+  --screen: #181820;
+  --wave: #a991e5;
+  --cut: #f0aa85;
+  --good: #77dcb2;
+  --bad: #ffa0a5;
+  --radius: 10px;
+  --mono: ui-monospace, Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eeedf3;
+  --panel: #fff;
+  --surface: #f4f2f8;
+  --hover: #edebf3;
+  --line: #e1ddea;
+  --field-line: #b9b3c6;
+  --text: #211b31;
+  --muted: #686176;
+  --muted-strong: #50485f;
+  --accent: #6023ba;
+  --accent-fill: #7733df;
+  --accent-hover: #6225c1;
+  --accent-soft: #efe6ff;
+  --accent-line: #b196e3;
+  --stage: #e8e5ef;
+  --stage-dot: #d3cde0;
+  --screen: #f8f7fb;
+  --wave: #7452bb;
+  --cut: #a64a2c;
+  --good: #14664e;
+  --bad: #ab2e45;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.3; }
+h1 { font-size: 16px; letter-spacing: -.025em; }
+h2 { font-size: 14px; }
+h3 { font-size: 13px; }
+button, input, select, textarea { font: inherit; }
+button, a.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--text); font-weight: 600; line-height: 1.25;
+  cursor: pointer; text-decoration: none;
+}
+button:hover:not(:disabled), a.button:hover { background: var(--hover); border-color: var(--field-line); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--accent-fill); border-color: transparent; color: #fff; }
+.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: transparent; }
+.quiet { background: transparent; border-color: transparent; color: var(--muted-strong); }
+.icon-button { flex: none; width: 34px; padding: 0; }
+.text-button { width: fit-content; min-height: 30px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; }
+.text-button:hover:not(:disabled) { background: none; text-decoration: underline; }
+.icon { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.note { color: var(--muted); font-size: 12px; }
+.error { color: var(--bad); overflow-wrap: anywhere; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 5px; background: var(--surface); color: var(--muted-strong); font-size: 11px; font-weight: 600; white-space: nowrap; }
+
+/* Workspace frame */
+.topbar { min-height: 62px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.brand, .top-actions { display: flex; align-items: center; gap: 10px; }
+.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; color: #fff; background: linear-gradient(145deg,#9952fa,#7131df); }
+.brand-mark .icon { width: 21px; height: 21px; }
+.brand p { font-size: 11px; color: var(--muted); }
+.workflow { display: flex; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
+.workflow li { display: flex; align-items: center; gap: 6px; padding: 4px 7px; }
+.workflow li + li::before { content: "/"; margin-right: 7px; color: var(--muted); font-weight: 400; }
+.workflow [aria-current="step"] { color: var(--accent); font-weight: 700; }
+.top-actions { justify-self: end; }
+.top-actions button { white-space: nowrap; }
+#export { min-width: 92px; }
+.history-actions, .project-row { display: flex; align-items: center; gap: 5px; }
+.project-row { justify-content: space-between; flex-wrap: wrap; margin-top: 8px; }
+.project-row button { gap: 5px; }
+.project-row .icon { width: 14px; }
+#save-state[data-state="saved"] { color: var(--good); }
+#save-state:disabled { opacity: 1; cursor: default; }
+.workspace {
+  display: grid; gap: 8px; padding: 8px; height: calc(100dvh - 62px); min-height: 600px;
+  grid-template-columns: clamp(198px, 17vw, 256px) minmax(0,1fr) clamp(228px, 20vw, 294px) 62px;
+  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-areas: "library monitor inspector tools" "library timeline inspector tools";
+}
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.panel-head { min-height: 47px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 13px; border-bottom: 1px solid var(--line); }
+.panel-head h2, .section-title { display: flex; align-items: center; gap: 7px; }
+.panel-head h2 .icon { color: var(--muted); }
+.section-title { justify-content: space-between; flex-wrap: wrap; }
+.library { grid-area: library; display: flex; flex-direction: column; overflow: auto; }
+.library-body, .library-section, .inspector-body { padding: 13px; }
+.library-section { border-top: 1px solid var(--line); }
+.import-control { display: flex; position: relative; }
+#import-media { flex: 1; min-height: 38px; white-space: nowrap; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+#import-media:disabled { border-radius: 7px; }
+.import-options summary { list-style: none; width: 36px; min-height: 38px; display: grid; place-items: center; border-radius: 0 7px 7px 0; border-left: 1px solid #ffffff40; cursor: pointer; }
+.import-options summary::-webkit-details-marker { display: none; }
+.import-options summary:hover { background: var(--accent-hover); }
+.import-menu { position: absolute; z-index: 3; inset: calc(100% + 5px) 0 auto; display: grid; gap: 3px; padding: 5px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 20px #0004; }
+.import-menu button { justify-content: flex-start; font-size: 12px; }
+.asset { margin-top: 13px; }
+.asset-art {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16/9; overflow: hidden;
+  border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--accent);
+}
+.asset-art .icon { width: 25px; height: 25px; }
+.asset-art:has(img:not([hidden])) { background: #111117; }
+.asset-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.asset-time { position: absolute; bottom: 5px; left: 5px; padding: 2px 5px; border-radius: 4px; color: #fff; background: #111117e8; font-size: 11px; }
+.asset h3 { margin-top: 8px; }
+.asset p { margin-top: 3px; }
+#scan-error { margin-top: 9px; }
+.empty-library { padding-top: 13px; }
+.empty-library .asset-art { border-style: dashed; background: var(--screen); }
+.empty-library p { margin-top: 8px; }
+#ranking-summary { margin-top: 6px; }
+#discovery { margin-top: 8px; }
+.discovery-picks:empty { display: none; }
+.discovery-picks { max-height: 240px; overflow: auto; }
+.discovery-picks li { overflow-wrap: anywhere; }
+.clip-list { display: grid; gap: 5px; margin-top: 9px; }
+.clip-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.clip-row.is-current { background: var(--accent-soft); border-color: var(--accent-line); }
+.clip-row > button { min-width: 0; justify-content: flex-start; padding: 7px; text-align: left; font-size: 12px; }
+.clip-row input { margin: 0 9px 0 4px; }
+.clip-no { flex: none; color: var(--accent); font: 11px var(--mono); }
+.clip-summary { min-width: 0; display: grid; gap: 2px; }
+.clip-summary small { font-size: 10px; color: var(--muted-strong); }
+.library-footer { margin-top: auto; padding: 9px 13px; border-top: 1px solid var(--line); display: flex; gap: 7px; align-items: center; color: var(--muted-strong); font-size: 11px; }
+.status-dot { width: 7px; height: 7px; flex: none; background: var(--muted); border-radius: 50%; }
+.status-dot[data-state="busy"] { background: var(--accent); animation: pulse 1.3s ease-in-out infinite; }
+.status-dot[data-state="ready"], .status-dot[data-state="done"] { background: var(--good); }
+.status-dot[data-state="error"] { background: var(--bad); }
+@keyframes pulse { 50% { opacity: .45; } }
+
+/* Source monitor and playback */
+.monitor { grid-area: monitor; display: grid; grid-template-rows: auto minmax(0,1fr) auto; overflow: hidden; container-type: inline-size; }
+.monitor-info { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.segment.preview-modes button { flex: none; min-height: 26px; padding-inline: 7px; }
+.stage {
+  min-height: 0; position: relative; display: grid; place-items: center; padding: 18px;
+  background: radial-gradient(circle, var(--stage-dot) 1px, transparent 1px) center / 18px 18px, var(--stage);
+  container-type: size;
+}
+.stage video { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.output-frame {
+  --aspect: .5625; position: relative; width: min(100cqw, calc(100cqh * var(--aspect)));
+  aspect-ratio: var(--aspect); overflow: hidden; background: #08080d; box-shadow: 0 0 0 1px #ffffff25, 0 6px 24px #0005;
+}
+.output-frame[data-wide="true"] { --aspect: 1.777778; }
+.output-frame video { position: absolute; inset: 0; }
+.safe-area { position: absolute; inset: 10% 17% 24% 8%; border: 1px dashed #fff; box-shadow: 0 0 0 200vmax #08080d50; pointer-events: none; }
+.output-frame[data-wide="true"] .safe-area { inset: 8%; }
+.safe-area span { position: absolute; bottom: calc(100% + 2px); left: 0; padding: 2px 4px; color: #fff; background: #121219d9; font-size: 9px; }
+#safe-toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.empty-monitor {
+  width: min(100%, 490px); height: min(100%, 275px); padding: 16px; display: flex; flex-direction: column;
+  justify-content: center; align-items: center; gap: 9px; text-align: center;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--screen);
+}
+.empty-monitor h3 { font-size: clamp(16px, 1.6vw, 21px); letter-spacing: -.025em; }
+.empty-monitor .note { max-width: 29ch; }
+.preview-glyph { display: grid; place-items: center; width: 47px; height: 47px; border-radius: 13px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+.preview-glyph .icon { width: 24px; height: 24px; }
+.transport { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--line); }
+.transport-main, .transport-end { display: flex; align-items: center; gap: 3px; }
+.transport-end { justify-self: end; }
+.timecode { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.timecode strong { color: var(--text); }
+#play-toggle { min-height: 34px; border-radius: 50%; background: var(--text); color: var(--panel); }
+#play-toggle:hover:not(:disabled) { background: var(--accent); }
+#play-toggle .icon { fill: currentColor; }
+.monitor:fullscreen { border: 0; border-radius: 0; }
+.monitor:fullscreen .stage { background: #09090c; }
+
+/* Timeline */
+.timeline { grid-area: timeline; overflow: hidden; container-type: inline-size; }
+.timeline-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; padding: 9px 12px; }
+.timeline-head .section-title { justify-content: flex-start; }
+.timeline-head .icon { color: var(--muted); }
+.timeline-grid { display: grid; grid-template-columns: 65px minmax(0,1fr); padding: 0 12px 0 0; }
+.track-labels, .tracks { display: grid; grid-template-rows: 25px 30px 42px 33px; gap: 4px; }
+.track-labels { color: var(--muted-strong); font-size: 10px; font-weight: 600; }
+.track-labels > span { display: flex; align-items: center; gap: 4px; padding-left: 8px; }
+.track-labels .icon { width: 13px; height: 13px; }
+.tracks { position: relative; min-width: 0; }
+.ruler, .clip-track, .film-track, .audio-track { position: relative; min-width: 0; border-radius: 4px; background: var(--surface); }
+.ruler { background: var(--accent-soft); color: var(--muted-strong); }
+.ruler:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ticks { display: flex; justify-content: space-between; height: 100%; padding: 2px 5px 0; font: 10px var(--mono); }
+.tick { position: relative; display: grid; place-items: center; }
+.tick::after { content: ""; position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--accent-line); }
+#scrub { position: absolute; inset: 0; z-index: 1; width: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+#scrub:disabled { cursor: default; }
+.clip-track { border: 1px dashed var(--field-line); }
+.clip-track.has-clips { border-color: var(--line); border-style: solid; }
+.track-empty { display: flex; align-items: center; height: 100%; padding-left: 8px; color: var(--muted); font-size: 11px; }
+.track-clip {
+  position: absolute; top: 2px; bottom: 2px; min-width: 2px; min-height: 0; display: block;
+  padding: 0 4px; background: var(--hover); border: 1px solid var(--field-line);
+  color: var(--muted-strong); font: 600 10px var(--mono); overflow: hidden; white-space: nowrap;
+}
+.track-clip.is-included { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.track-clip:hover:not(:disabled), .track-clip:focus-visible, .track-clip.is-current { z-index: 1; border-color: var(--accent); }
+.track-clip.is-current { background: var(--accent-fill); color: #fff; }
+.trim-handle {
+  position: absolute; z-index: 3; top: 0; bottom: 0; min-height: 0; width: 14px; padding: 0;
+  left: clamp(0%,calc(var(--trim-edge) - 7px),calc(100% - 14px)); border-color: var(--accent);
+  background: var(--accent-soft); color: var(--accent); cursor: ew-resize; touch-action: none;
+}
+.trim-handle::after { content: ""; width: 3px; height: 12px; border-inline: 1px solid currentColor; pointer-events: none; }
+.trim-handle:hover:not(:disabled), .trim-handle:active { background: var(--accent-fill); color: white; }
+.trim-handle:focus-visible { z-index: 4; }
+.clip-track[data-tight-edges="true"] [data-trim="start"] { bottom: 50%; }
+.clip-track[data-tight-edges="true"] [data-trim="end"] { top: 50%; }
+.clip-track[data-tight-edges="true"] .trim-handle::after { height: 7px; }
+.timeline-options { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.timeline-options label { display: inline-flex; align-items: center; gap: 4px; }
+.film-track { overflow: hidden; }
+.film-track.has-source { background: #241b37; box-shadow: inset 0 0 0 1px var(--accent-line); }
+.film-track.has-source, .audio-track.has-source { cursor: crosshair; }
+.filmstrip { position: absolute; inset: 1px; display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); }
+.filmstrip img { display: block; width: 100%; height: 100%; object-fit: cover; border-right: 1px solid #15101996; }
+.filmstrip img:not([src]) { visibility: hidden; }
+.film-label { position: absolute; inset: auto 5px 4px; width: fit-content; max-width: calc(100% - 10px); padding: 2px 6px; border-radius: 3px; color: #fff; background: #111117de; font-size: 10px; }
+.audio-track { overflow: hidden; }
+.audio-track canvas { width: 100%; height: 100%; display: block; }
+.playhead { position: absolute; z-index: 2; inset: 0 auto 0 clamp(1px,var(--play-position,0%),calc(100% - 1px)); width: 1px; background: var(--text); pointer-events: none; }
+.playhead::before { content: ""; position: absolute; top: 0; left: -4px; width: 9px; height: 11px; background: var(--text); clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 7px 12px; color: var(--muted); font-size: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--field-line); }
+.legend .included { background: var(--accent-fill); }
+.legend .energy { background: var(--wave); width: 10px; height: 2px; }
+.legend .cut { background: var(--cut); width: 2px; }
+
+/* Tools and inspector */
+.tools { grid-area: tools; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 5px; }
+.tool {
+  flex: none; flex-direction: column; gap: 5px; min-height: 54px; padding: 5px 0;
+  background: transparent; border-color: transparent; color: var(--muted-strong); font-size: 10px;
+}
+.tool .icon { width: 19px; height: 19px; }
+.tool[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.inspector { grid-area: inspector; overflow: auto; }
+.inspector-body { display: grid; gap: 13px; }
+.intro { display: grid; gap: 4px; }
+.intro h3 { font-size: 14px; }
+.field { min-width: 0; display: grid; gap: 5px; color: var(--muted-strong); font-size: 12px; font-weight: 500; }
+.field input, .field select, .cue-row textarea {
+  width: 100%; min-height: 34px; padding: 6px 8px; border: 1px solid var(--field-line);
+  border-radius: 6px; background: var(--surface); color: var(--text); font-size: 13px;
+}
+.field input::placeholder { color: var(--muted); }
+.field input[type="number"] { font-variant-numeric: tabular-nums; }
+.field input[type="range"] { min-height: 26px; padding: 0; accent-color: var(--accent-fill); cursor: ew-resize; }
+.two-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.switch-list { display: grid; gap: 8px; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 7px; min-height: 29px; cursor: pointer; font-size: 12px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); }
+.switch input {
+  appearance: none; position: relative; flex: none; width: 33px; height: 19px; margin: 0;
+  border: 1px solid var(--field-line); border-radius: 20px; background: var(--surface); cursor: pointer;
+}
+.switch input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); }
+.switch input:checked { border-color: var(--accent-fill); background: var(--accent-fill); }
+.switch input:checked::before { left: 16px; background: #fff; }
+.inspector-section { display: grid; gap: 9px; padding-top: 11px; border-top: 1px solid var(--line); }
+.disclosure > summary { cursor: pointer; color: var(--muted-strong); font-size: 12px; font-weight: 600; }
+.disclosure-body { display: grid; gap: 10px; margin: 9px 0 0; }
+.clip-edit { display: grid; gap: 9px; }
+.part-list { display: grid; gap: 4px; max-height: 150px; overflow: auto; }
+.part-list button { justify-content: space-between; gap: 4px; min-height: 30px; font-size: 11px; }
+.part-list button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); }
+.part-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.part-actions button { flex: 1; min-height: 29px; padding: 4px; font-size: 11px; white-space: nowrap; }
+.clip-edit .section-title .pill, .preset { color: var(--accent); background: var(--accent-soft); }
+.trim-actions button { min-height: 29px; padding-inline: 3px; font-size: 11px; }
+.evidence-quote { margin: 0; padding-left: 8px; border-left: 2px solid var(--accent-line); color: var(--muted-strong); font-size: 12px; overflow-wrap: anywhere; }
+.alt-titles { display: flex; gap: 4px; flex-wrap: wrap; }
+.alt-titles button { min-height: 24px; padding: 3px 6px; text-align: left; font-size: 11px; font-weight: 500; overflow-wrap: anywhere; }
+.segment { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.segment button, .segment label { flex: 1; min-width: 0; padding: 5px 2px; border-color: transparent; color: var(--muted-strong); background: transparent; font-size: 12px; white-space: nowrap; }
+.segment button[aria-pressed="true"], .segment label:has(:checked) { background: var(--accent-soft); color: var(--accent); }
+.segment label { position: relative; text-align: center; border-radius: 5px; font-weight: 600; cursor: pointer; }
+.segment label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.segment label:has(:disabled) { opacity: .55; cursor: default; }
+.segment input { position: absolute; opacity: 0; }
+#layout { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#layout label:has([value="follow"]) { grid-column: span 2; }
+.caption-sample { min-height: 118px; display: grid; place-items: center; position: relative; overflow: hidden; border-radius: 7px; border: 1px solid #4a3d5a; background: radial-gradient(ellipse at 28% 75%,#605068 0,transparent 65%),linear-gradient(145deg,#33294d,#1b233c); }
+.sample-label { position: absolute; top: 6px; right: 7px; color: #efebf9; font-size: 9px; letter-spacing: .07em; }
+.sample-text { align-self: end; margin: 0 4px 15px; text-align: center; color: var(--caption-color,#ffe734); font: italic 800 17px system-ui,sans-serif; }
+.cue-list { display: grid; gap: 6px; max-height: 340px; overflow: auto; padding: 2px; }
+.cue-row { padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+.cue-row.is-playing { border-color: var(--accent-line); background: var(--accent-soft); }
+.cue-row button { min-height: 25px; }
+.cue-row textarea { min-height: 46px; resize: vertical; }
+.caption-sample[data-position="center"] .sample-text { align-self: center; margin-bottom: 0; }
+.caption-sample[data-position="top"] .sample-text { align-self: start; margin: 19px 4px 0; }
+.caption-sample[data-outline="true"] .sample-text { -webkit-text-stroke: 3px #100e14; paint-order: stroke fill; }
+.caption-sample[data-style="pop"] .sample-text span { display: inline-block; animation: word-pop 2.5s infinite; }
+.caption-sample[data-style="fade"] .sample-text { animation: word-fade 2.5s infinite; }
+@keyframes word-pop { 18% { transform: scale(1.13); } 30% { transform: scale(1); } }
+@keyframes word-fade { 0%, 100% { opacity: .15; } 20%, 78% { opacity: 1; } }
+.progress { width: 100%; height: 5px; border-radius: 99px; border: 0; accent-color: var(--accent-fill); }
+#log { max-height: 420px; overflow: auto; padding: 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--screen); color: var(--muted-strong); font: 11px/1.55 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+#log .ok { color: var(--good); }
+#log .bad { color: var(--bad); }
+.result-list { display: grid; gap: 9px; }
+.result { display: grid; min-width: 0; gap: 7px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.result video { display: block; width: 100%; max-height: 180px; background: #111117; border-radius: 5px; }
+.result-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.result-actions > * { flex: 1; font-size: 11px; }
+.publishing-field { display: grid; gap: 5px; padding-top: 8px; border-top: 1px solid var(--line); }
+.publishing-field p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.publishing-field button { justify-self: start; min-height: 27px; font-size: 11px; }
+#outpath { overflow-wrap: anywhere; }
+
+/* Import and local file picker */
+.import-dialog { width: min(475px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; border: 1px solid var(--field-line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 16px 60px #0005; }
+.import-dialog::backdrop { background: #0c0915a8; }
+.dialog-head { padding: 9px 15px; }
+.dialog-head h2 { font-size: 16px; }
+.dialog-body { display: grid; gap: 13px; padding: 15px; }
+.path-row { display: flex; align-items: stretch; gap: 5px; }
+.path-row input { min-width: 0; }
+.dialog-footer { display: flex; justify-content: flex-end; gap: 6px; }
+.file-list { max-height: 42vh; min-height: 100px; display: grid; align-content: start; gap: 2px; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 6px; }
+.file-list button { justify-content: flex-start; text-align: left; font-size: 12px; }
+.file-list .note { padding: 6px; }
+.file-size { flex: none; margin-left: auto; color: var(--muted); font-size: 10px; }
+.project-list { display: grid; gap: 5px; max-height: 55vh; overflow: auto; padding: 2px; }
+.project-list button { justify-content: space-between; text-align: left; }
+.project-list .note { flex: none; }
+.ranking-dialog { width: min(1050px, calc(100% - 24px)); }
+.ranking-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; align-items: start; }
+.ranking-column { display: grid; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--screen); }
+.rank-picks { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
+.rank-picks li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rank-picks .note { overflow-wrap: anywhere; }
+
+@media (max-width: 1000px) {
+  .topbar { grid-template-columns: 1fr auto; }
+  .workflow { display: none; }
+  .workspace { height: auto; min-height: 0; grid-template-columns: minmax(148px, 24vw) minmax(0,1fr) 56px; grid-template-rows: minmax(260px,55vh) auto auto; grid-template-areas: "library monitor tools" "library timeline tools" "inspector inspector inspector"; }
+  .inspector { overflow: visible; }
+  .inspector-body { max-width: 630px; }
+  .result-list { grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); }
+}
+@container (max-width: 455px) {
+  .ticks .tick:nth-child(even):not(:last-child) { display: none; }
+  #skip-back, #skip-forward, #pvname { display: none; }
+}
+@media (max-width: 700px) { .ranking-columns { grid-template-columns: minmax(0,1fr); } }
+@media (601px <= width <= 790px) {
+  #import-media { padding-inline: 5px; font-size: 12px; }
+  #import-media .icon { display: none; }
+  .import-options summary { width: 29px; }
+}
+@media (max-width: 600px) {
+  .workspace { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(280px,52vh) auto auto auto; grid-template-areas: "library" "monitor" "timeline" "tools" "inspector"; }
+  .tools { flex-direction: row; }
+  .tool { flex: 1; min-height: 46px; }
+  .topbar { gap: 6px; padding-inline: 8px; }
+  .brand, .top-actions { gap: 5px; }
+  .history-actions { gap: 0; }
+  #theme-label { display: none; }
+  .project-row { margin-top: 0; }
+  .library-body { display: grid; gap: 9px; padding-block: 9px; }
+  .empty-library { padding: 0; }
+  .empty-library .asset-art { display: none; }
+  .empty-library p { margin-top: 0; }
+  .library:has(#asset[hidden]) .library-section { display: none; }
+  .asset { display: grid; grid-template-columns: 100px minmax(0,1fr); column-gap: 8px; align-items: center; margin-top: 0; }
+  .asset-art { grid-row: span 2; }
+  .asset h3, .asset p { margin: 0; }
+  .clip-list { max-height: 145px; overflow: auto; padding: 2px; }
+  .stage { padding: 10px; }
+  .timecode { font-size: 10px; }
+}
+@media (max-width: 380px) {
+  .brand p { display: none; }
+  .icon-button { width: 30px; min-height: 30px; }
+  #export { min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot, .sample-text, .sample-text span { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.9 14A9 9 0 0 1 10 3.1 9 9 0 1 0 20.9 14z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21h6m-3-4v4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5h2v14H8zm6 0h2v14h-2z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-.5 7M5 4v5h5M12 8v4l3 2"/></symbol>
+  <symbol id="i-forward" viewBox="0 0 24 24"><path d="M19 9a8 8 0 1 0 .5 7M19 4v5h-5m-2-1v4l3 2"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 0a4 4 0 0 1 0 6m2-8a7 7 0 0 1 0 10"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></symbol>
+  <symbol id="i-timeline" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18M8 3v4m8 3v4M9 17v4"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 12h2l3-6 4 12 4-9 3 3h2"/></symbol>
+  <symbol id="i-clips" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14m6-14v14"/></symbol>
+  <symbol id="i-caption" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M10 10a2 2 0 1 0 0 4m7-4a2 2 0 1 0 0 4"/></symbol>
+  <symbol id="i-format" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 8l4 4-4 4m7 0h3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 4 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></symbol>
+  <symbol id="i-prev-frame" viewBox="0 0 24 24"><path d="M6 5v14M17 6l-8 6 8 6z"/></symbol>
+  <symbol id="i-next-frame" viewBox="0 0 24 24"><path d="M18 5v14M7 6l8 6-8 6z"/></symbol>
+  <symbol id="i-safe" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-clips"/></svg></span>
+    <div><h1>Local Video Clipper</h1><p>Local editing workspace</p></div>
+  </div>
+  <ol class="workflow" aria-label="Clipping workflow">
+    <li data-step="import" aria-current="step">01 &nbsp; Import</li>
+    <li data-step="review">02 &nbsp; Review</li>
+    <li data-step="export">03 &nbsp; Export</li>
+  </ol>
+  <div class="top-actions">
+    <div class="history-actions" aria-label="Edit history">
+      <button type="button" class="quiet icon-button" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+      <button type="button" class="quiet icon-button" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled><svg class="icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
+    </div>
+    <button type="button" class="quiet" id="theme-toggle" aria-label="Switch to light theme"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span id="theme-label">Light</span></button>
+    <button type="button" class="primary" id="export" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span id="export-label">Export</span></button>
+  </div>
+</header>
+
+<main class="workspace">
+  <aside class="panel library" aria-labelledby="media-heading">
+    <div class="panel-head"><h2 id="media-heading"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Your media</h2><span class="pill" id="media-count" aria-label="Media count">0</span></div>
+    <div class="library-body">
+      <div class="import-control">
+        <button type="button" class="primary" id="import-media" data-open-source="file"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Import media</button>
+        <details class="import-options" id="import-options">
+          <summary class="primary" aria-label="Import source options"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="import-menu">
+            <button type="button" class="quiet" data-open-source="file"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Choose a file</button>
+            <button type="button" class="quiet" data-open-source="path">Paste a file path</button>
+            <button type="button" class="quiet" data-open-source="youtube"><svg class="icon" aria-hidden="true"><use href="#i-youtube"/></svg>YouTube link</button>
+          </div>
+        </details>
+      </div>
+      <div class="project-row">
+        <button type="button" class="text-button" id="projects"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Projects</button>
+        <button type="button" class="text-button" id="save-state" aria-live="polite" hidden></button>
+      </div>
+      <div class="empty-library" id="empty-library">
+        <div class="asset-art"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg></div>
+        <p class="note">Add a video from your computer or</p>
+        <button type="button" class="text-button" data-open-source="youtube">paste a YouTube link</button>
+      </div>
+      <article class="asset" id="asset" hidden>
+        <div class="asset-art"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg><img id="asset-image" alt="" hidden><span class="asset-time mono" id="asset-duration" hidden></span></div>
+        <h3 class="truncate" id="asset-name"></h3>
+        <p class="note truncate" id="asset-info"></p>
+      </article>
+      <p class="error note" id="scan-error" hidden></p>
+    </div>
+    <section class="library-section" aria-labelledby="highlights-heading">
+      <div class="section-title"><h3 id="highlights-heading">Highlights</h3><span class="pill" id="selection-count">0 selected</span></div>
+      <details class="disclosure" id="discovery" hidden>
+        <summary>Find clips by prompt</summary>
+        <div class="disclosure-body">
+          <form class="field" id="discovery-form">
+            <label class="field">What should the clips be about?<input id="clip-prompt" maxlength="300" placeholder="e.g. Why launch was delayed" aria-describedby="discovery-provider" required></label>
+            <button type="submit" id="find-clips">Find clips</button>
+          </form>
+          <p class="note" id="discovery-provider"></p>
+          <p class="note" id="discovery-status" role="status" hidden></p>
+          <ol class="rank-picks discovery-picks" id="discovery-picks" aria-label="Prompt matches"></ol>
+        </div>
+      </details>
+      <p class="note" id="ranking-summary" role="status" hidden></p>
+      <div class="clip-list" id="moments"></div>
+      <p class="note" id="empty-highlights">Your scan results will appear here.</p>
+    </section>
+    <div class="library-footer" role="status"><span class="status-dot" id="led"></span><span id="stxt">Ready to import</span></div>
+  </aside>
+
+  <section class="panel monitor" id="monitor" aria-labelledby="monitor-heading">
+    <div class="panel-head">
+      <h2 id="monitor-heading"><svg class="icon" aria-hidden="true"><use href="#i-monitor"/></svg>Preview</h2>
+      <div class="monitor-info"><span class="note truncate" id="pvname" hidden></span>
+        <div class="segment preview-modes" role="group" aria-label="Preview mode">
+          <button type="button" data-preview="source" aria-pressed="true">Source</button>
+          <button type="button" data-preview="export" aria-pressed="false" disabled>Export preview</button>
+        </div>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="empty-monitor" id="empty-monitor">
+        <span class="preview-glyph"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg></span>
+        <h3 id="preview-title">Your preview goes here</h3>
+        <p class="note" id="preview-note">Import a video to find highlights and preview your clips.</p>
+        <button type="button" class="text-button" id="retry-preview" hidden>Retry preview</button>
+      </div>
+      <video id="pv" playsinline preload="auto" aria-label="Source video" hidden></video>
+      <div class="output-frame" id="output-frame" hidden>
+        <video id="export-video" playsinline preload="auto" aria-label="Rendered export preview"></video>
+        <div class="safe-area" id="safe-area" aria-hidden="true" hidden><span>Safe area</span></div>
+      </div>
+    </div>
+    <div class="transport" aria-label="Playback controls">
+      <div class="timecode mono"><strong id="current-time">00:00</strong> <span>/</span> <span id="total-time">00:00</span></div>
+      <div class="transport-main">
+        <button type="button" class="quiet icon-button" id="skip-back" title="Back 5 seconds" aria-label="Back 5 seconds" disabled><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+        <button type="button" class="quiet icon-button" id="prev-frame" title="Previous frame (Left arrow)" aria-label="Previous frame" disabled><svg class="icon" aria-hidden="true"><use href="#i-prev-frame"/></svg></button>
+        <button type="button" class="icon-button" id="play-toggle" title="Play" aria-label="Play" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button type="button" class="quiet icon-button" id="next-frame" title="Next frame (Right arrow)" aria-label="Next frame" disabled><svg class="icon" aria-hidden="true"><use href="#i-next-frame"/></svg></button>
+        <button type="button" class="quiet icon-button" id="skip-forward" title="Forward 5 seconds" aria-label="Forward 5 seconds" disabled><svg class="icon" aria-hidden="true"><use href="#i-forward"/></svg></button>
+      </div>
+      <div class="transport-end">
+        <button type="button" class="quiet icon-button" id="safe-toggle" title="Safe-area guide (preview only)" aria-label="Safe-area guide" aria-pressed="false" hidden><svg class="icon" aria-hidden="true"><use href="#i-safe"/></svg></button>
+        <button type="button" class="quiet icon-button" id="mute-toggle" title="Mute" aria-label="Mute" disabled><svg class="icon" aria-hidden="true"><use href="#i-volume"/></svg></button>
+        <button type="button" class="quiet icon-button" id="fullscreen" title="Fullscreen" aria-label="Fullscreen" disabled><svg class="icon" aria-hidden="true"><use href="#i-full"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel timeline" aria-labelledby="timeline-heading">
+    <div class="timeline-head"><h2 class="section-title" id="timeline-heading"><svg class="icon" aria-hidden="true"><use href="#i-timeline"/></svg>Timeline</h2>
+      <div class="timeline-options"><p class="note" id="timeline-hint">Scan a video to fill the timeline</p><label class="note" id="snap-label" hidden><input type="checkbox" id="snap" checked>Snap to playhead</label></div>
+    </div>
+    <div class="timeline-grid">
+      <div class="track-labels" aria-hidden="true"><span></span><span><svg class="icon"><use href="#i-clips"/></svg>Clips</span><span><svg class="icon"><use href="#i-film"/></svg>Source</span><span><svg class="icon"><use href="#i-audio"/></svg>Audio</span></div>
+      <div class="tracks" id="tracks">
+        <div class="ruler"><div class="ticks" id="ticks" aria-hidden="true"></div><input type="range" id="scrub" min="0" max="0" value="0" step="any" aria-label="Playhead position" disabled></div>
+        <div class="clip-track" id="clip-track" aria-label="Highlights"><span class="track-empty" id="empty-track">Detected highlights</span>
+          <button type="button" class="trim-handle" data-trim="start" aria-label="Drag clip start" title="Drag the start edge" hidden></button>
+          <button type="button" class="trim-handle" data-trim="end" aria-label="Drag clip end" title="Drag the end edge" hidden></button>
+        </div>
+        <div class="film-track" id="film-track"><span class="track-empty" id="empty-film">Source video</span><div class="filmstrip" id="filmstrip" aria-hidden="true"></div><span class="film-label truncate" id="film-label" hidden></span></div>
+        <div class="audio-track" id="audio-track"><canvas id="tl" aria-label="Audio energy and scene cuts"></canvas></div>
+        <div class="playhead" id="playhead" aria-hidden="true" hidden></div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="included"></i>Included</span><span><i></i>Skipped</span><span><i class="energy"></i>Audio energy</span><span><i class="cut"></i>Scene cut</span></div>
+  </section>
+
+  <nav class="panel tools" id="tools" aria-label="Editor tools">
+    <button type="button" class="tool" data-panel="clips" aria-controls="panel-clips" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-clips"/></svg>Clips</button>
+    <button type="button" class="tool" data-panel="captions" aria-controls="panel-captions" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-caption"/></svg>Captions</button>
+    <button type="button" class="tool" data-panel="format" aria-controls="panel-format" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-format"/></svg>Format</button>
+    <button type="button" class="tool" data-panel="activity" aria-controls="panel-activity" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Activity</button>
+    <button type="button" class="tool" data-panel="exports" aria-controls="panel-exports" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Exports</button>
+  </nav>
+
+  <aside class="panel inspector" id="inspector" aria-label="Tool settings">
+    <section id="panel-clips">
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-clips"/></svg>Clips</h2></div>
+      <div class="inspector-body">
+        <div id="clip-edit" class="clip-edit" hidden>
+          <div class="section-title"><h3 id="clip-heading"></h3><span class="pill mono" id="clip-score"></span></div>
+          <p class="note" id="clip-meta"></p>
+          <label class="field">Clip title<input type="text" id="clip-title" maxlength="180"></label>
+          <h3>Clip parts</h3>
+          <div class="part-list" id="clip-parts" aria-label="Parts in playback order"></div>
+          <div class="two-fields">
+            <label class="field">Start (seconds)<input type="number" id="clip-start" step="any" min="0"></label>
+            <label class="field">End (seconds)<input type="number" id="clip-end" step="any" min="0"></label>
+          </div>
+          <div class="two-fields trim-actions">
+            <button type="button" data-set-edge="start" title="Set start to playhead (I)" disabled>Set start here</button>
+            <button type="button" data-set-edge="end" title="Set end to playhead (O)" disabled>Set end here</button>
+          </div>
+          <div class="part-actions">
+            <button type="button" id="split-part" title="Split the selected part at the playhead">Split here</button>
+            <button type="button" id="add-part" title="Add a part at the playhead, outside the existing parts">Add part here</button>
+          </div>
+          <div class="part-actions" id="part-order" hidden>
+            <button type="button" data-part-move="-1">Move earlier</button>
+            <button type="button" data-part-move="1">Move later</button>
+            <button type="button" id="remove-part">Remove part</button>
+          </div>
+          <button type="button" id="preview-clip" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play clip</button>
+          <details class="disclosure" id="alt-titles" hidden><summary>Alternate titles</summary><div class="disclosure-body alt-titles" id="alt-list"></div></details>
+          <details class="disclosure inspector-section" id="clip-evidence" open>
+            <summary>Why this highlight?</summary><div class="disclosure-body"><p class="note" id="clip-reason"></p><blockquote class="evidence-quote" id="clip-excerpt" aria-label="Transcript excerpt from the scan"></blockquote></div>
+          </details>
+        </div>
+        <button type="button" id="compare-rankings" disabled><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg>Compare rankings</button>
+        <div id="scan-settings">
+          <details class="disclosure" id="scan-details" open>
+            <summary>Scan settings</summary>
+            <div class="disclosure-body">
+              <p class="note">Choose how the next scan finds highlights.</p>
+              <div class="two-fields">
+                <label class="field">Clips to select<input type="number" data-k="num_clips" value="5" min="1" max="12"></label>
+                <label class="field">Clip length (s)<input type="number" data-k="clip_length" value="30" min="10" max="90" step="5"></label>
+              </div>
+              <label class="field">Lead-in (s)<input type="number" data-k="lead_in" value="5" min="0" max="15"></label>
+              <div class="switch-list">
+                <label class="switch">Speech-aware scan<input type="checkbox" data-k="speech_analysis" aria-describedby="speech-note" checked></label>
+                <p class="note" id="speech-note">Favor dialogue and phrase boundaries with local Whisper. Turn off for a quicker scan using audio levels and scene cuts.</p>
+                <label class="switch">Adaptive length<input type="checkbox" data-k="adaptive"></label>
+                <label class="switch">Avoid repeat ideas<input type="checkbox" data-k="distinct_ideas" checked></label>
+                <label class="switch">Favor complete thoughts<input type="checkbox" data-k="prefer_context" checked></label>
+              </div>
+              <label class="field">Whisper model<select data-k="whisper_model"><option>tiny</option><option>base</option><option>small</option></select></label>
+              <label class="field">Highlight ranking
+                <select data-k="ranking_provider">
+                  <option value="local">Local</option>
+                  <option value="gemini" data-key="GEMINI_API_KEY">Gemini (free tier)</option>
+                  <option value="openrouter" data-key="OPENROUTER_API_KEY">OpenRouter Free</option>
+                </select>
+              </label>
+              <div class="switch-list" id="cloud-ranking" hidden>
+                <label class="field">API key<input type="password" id="ranking-key" placeholder="Paste API key" autocomplete="off" spellcheck="false" aria-describedby="ranking-key-hint"></label>
+                <p class="note" id="ranking-key-hint"></p>
+                <label class="field">Model (optional)<input type="text" data-k="ranking_model" placeholder="Provider default" autocomplete="off" spellcheck="false"></label>
+                <p class="note">Sends transcript excerpts and scan signals on each scan. Turn on Speech-aware scan for dialogue.</p>
+              </div>
+              <button type="button" id="rescan" hidden>Scan again</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-captions" hidden>
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-caption"/></svg>Captions</h2></div>
+      <div class="inspector-body" id="caption-settings">
+        <div class="caption-sample" id="caption-sample"><span class="sample-label">STYLE PREVIEW</span><p class="sample-text">Make every word <span>count</span></p></div>
+        <button type="button" class="preset" id="universal-caption"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg>Use Universal preset</button>
+        <p class="note" id="preset-status" aria-live="polite">Pop · Yellow · Bottom · Outline on</p>
+        <div class="inspector-section" id="caption-editor">
+          <div class="section-title"><h3>Edit timed captions</h3><span class="pill" id="cue-clip" hidden></span></div>
+          <p class="note" id="cue-status" role="status">Select a clip to edit its captions.</p>
+          <button type="button" id="generate-cues" hidden>Generate captions</button>
+          <div class="cue-list" id="cue-list" aria-label="Timed caption cues"></div>
+        </div>
+        <div class="inspector-section">
+          <label class="switch">Burn captions into video<input type="checkbox" data-k="captions"></label>
+          <label class="field">Animation<select data-k="caption_style"><option value="pop">Pop</option><option value="fade">Fade</option><option value="static">Static</option></select></label>
+          <label class="field">Color<select data-k="caption_color"><option value="yellow" data-color="#ffe734">Yellow</option><option value="cyan" data-color="#00e5ff">Cyan</option><option value="white" data-color="#fff">White</option><option value="green" data-color="#88ff39">Green</option><option value="magenta" data-color="#ff2bd6">Magenta</option><option value="orange" data-color="#ffa500">Orange</option></select></label>
+          <label class="field">Position<select data-k="caption_position"><option value="bottom">Bottom</option><option value="center">Center</option><option value="top">Top</option></select></label>
+          <label class="switch">Outline<input type="checkbox" data-k="caption_outline" checked></label>
+          <label class="switch">Save .srt subtitles<input type="checkbox" data-k="srt"></label>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-format" hidden>
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-format"/></svg>Format</h2></div>
+      <div class="inspector-body">
+        <div class="intro"><h3>Export layout</h3><p class="note">Choose how the source fits inside each clip.</p></div>
+        <label class="switch">Vertical 9:16<input type="checkbox" data-k="vertical" checked></label>
+        <div class="segment" id="layout" role="group" aria-label="Vertical layout">
+          <label><input type="radio" name="layout" data-k="layout" value="blur" checked>Blur fill</label>
+          <label><input type="radio" name="layout" data-k="layout" value="auto">Auto frame</label>
+          <label><input type="radio" name="layout" data-k="layout" value="crop">Crop</label>
+          <label><input type="radio" name="layout" data-k="layout" value="fit">Fit</label>
+          <label><input type="radio" name="layout" data-k="layout" value="follow">Follow speaker</label>
+        </div>
+        <p class="note" id="layout-hint" hidden></p>
+        <label class="field" id="crop-focus" hidden>Crop position <input type="range" data-k="focus" min="0" max="100" step="1" value="50" aria-label="Crop position"></label>
+        <div class="inspector-section">
+          <h3>Finishing</h3>
+          <label class="switch">Hook title<input type="checkbox" data-k="titles" checked></label>
+          <label class="switch">Normalize audio<input type="checkbox" data-k="loudnorm" checked></label>
+          <label class="switch">Fades<input type="checkbox" data-k="fades" checked></label>
+          <label class="switch">On-video progress bar<input type="checkbox" data-k="progress_bar" checked></label>
+        </div>
+        <details class="disclosure inspector-section">
+          <summary>Advanced &amp; branding</summary>
+          <div class="disclosure-body">
+            <label class="field">Output folder<input type="text" id="out" data-k="output" value="__DEFAULT_OUT__"></label>
+            <p class="note">The output folder applies on your next scan.</p>
+            <label class="field">Topic / game (optional)<input type="text" data-k="game"></label>
+            <label class="field">Location (optional)<input type="text" data-k="city"></label>
+            <label class="field">Watermark<input type="text" data-k="watermark" placeholder="@yourhandle"></label>
+            <label class="field">AI titles (Ollama model)<input type="text" data-k="llm_model" placeholder="llama3.2"></label>
+            <label class="field">Encoder<select data-k="encoder"><option>auto</option><option>cpu</option><option>nvenc</option><option>videotoolbox</option><option>qsv</option></select></label>
+            <label class="field">Parallel jobs<input type="number" data-k="jobs" value="2" min="1" max="8"></label>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="panel-activity" hidden>
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg>Activity</h2></div>
+      <div class="inspector-body">
+        <div class="section-title"><h3 id="activity-status">Ready to import</h3><span class="pill mono" id="progress-label">0%</span></div>
+        <progress class="progress" id="prog" max="100" value="0" aria-label="Job progress" aria-describedby="progress-detail"></progress>
+        <p class="note" id="progress-detail" hidden></p>
+        <div id="log" role="log" aria-label="Job log"></div>
+      </div>
+    </section>
+
+    <section id="panel-exports" hidden>
+      <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Exports</h2><span class="pill" id="result-count">0</span></div>
+      <div class="inspector-body">
+        <p class="note" id="exports-message">Export selected highlights to preview and download your clips here.</p>
+        <details class="disclosure" id="publishing-settings" open>
+          <summary>Publishing copy</summary>
+          <div class="disclosure-body">
+            <label class="field">Publishing provider
+              <select data-k="metadata_provider">
+                <option value="ranking">Follow scan settings</option>
+                <option value="gemini">Gemini (free tier)</option>
+                <option value="openrouter">OpenRouter Free</option>
+                <option value="local">Local template</option>
+              </select>
+            </label>
+            <div class="switch-list" id="cloud-publishing" hidden>
+              <label class="field">API key<input type="password" id="metadata-key" placeholder="Paste API key" autocomplete="off" spellcheck="false" aria-describedby="metadata-key-hint"></label>
+              <p class="note" id="metadata-key-hint"></p>
+              <label class="field">Publishing model (optional)<input type="text" data-k="metadata_model" placeholder="Provider default" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <p class="note" id="publishing-note"></p>
+          </div>
+        </details>
+        <p class="note" id="outpath" hidden></p>
+        <div class="result-list" id="res"></div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<dialog class="import-dialog" id="import-dialog" aria-labelledby="import-heading">
+  <div class="panel-head dialog-head"><h2 id="import-heading">Import media</h2><button type="button" class="quiet icon-button" id="close-import" aria-label="Close import"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <form class="dialog-body" id="source-form">
+    <div class="segment" id="source-choice" role="group" aria-label="Source type">
+      <button type="button" data-source="file" aria-pressed="true">Local file</button>
+      <button type="button" data-source="youtube" aria-pressed="false">YouTube link</button>
+    </div>
+    <div class="field" id="file-source">
+      <label for="path">Video path</label>
+      <div class="path-row"><input type="text" id="path" placeholder="C:\Videos\my-video.mp4" spellcheck="false"><button type="button" id="browse">Browse</button></div>
+      <button type="button" class="text-button" id="browse-folders">Browse folders in the app</button>
+    </div>
+    <label class="field" id="youtube-source" hidden>YouTube video URL<input type="text" inputmode="url" id="youtube" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" autocomplete="off"></label>
+    <p class="note" id="source-note">Analysis and export run on this computer.</p>
+    <p class="note error" id="source-error" role="alert" hidden></p>
+    <div class="dialog-footer"><button type="submit" class="primary" id="scan"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span id="scan-label">Scan for highlights</span></button></div>
+  </form>
+  <div class="dialog-body" id="file-picker" hidden>
+    <form class="field" id="browse-form">
+      <label for="bp">Folder path</label>
+      <div class="path-row"><input type="text" id="bp" spellcheck="false"><button type="submit">Go</button><button type="button" id="bup" class="icon-button" aria-label="Parent folder"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button></div>
+    </form>
+    <div class="file-list" id="bl" aria-label="Folders and videos"></div>
+    <div class="dialog-footer"><button type="button" id="back-to-import">Back</button></div>
+  </div>
+</dialog>
+
+<dialog class="import-dialog" id="project-dialog" aria-labelledby="projects-heading">
+  <div class="panel-head dialog-head"><h2 id="projects-heading">Projects</h2><button type="button" class="quiet icon-button" data-close-dialog aria-label="Close projects"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="dialog-body">
+    <p class="note">Scans create projects on this computer. Edits save automatically.</p>
+    <div class="project-list" id="project-list"></div>
+    <p class="note error" id="project-error" role="alert" hidden></p>
+  </div>
+</dialog>
+
+<dialog class="import-dialog ranking-dialog" id="ranking-dialog" aria-labelledby="ranking-heading">
+  <div class="panel-head dialog-head"><h2 id="ranking-heading">Compare rankings</h2><button type="button" class="quiet icon-button" data-close-dialog aria-label="Close comparison"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="dialog-body">
+    <p class="note">Compare picks from the same source and scan settings. Running a cloud ranking sends transcript excerpts and scan signals to that provider.</p>
+    <div class="ranking-columns" id="ranking-columns"></div>
+  </div>
+</dialog>
+
+<script>
+// Application state and server requests.
+const $ = selector => document.querySelector(selector);
+const $$ = selector => document.querySelectorAll(selector);
+const token = new URLSearchParams(location.search).get('token') || '';
+const video = $('#pv');
+const exportVideo = $('#export-video');
+const dialog = $('#import-dialog');
+const state = {
+  status: 'idle', since: 0, pending: false, revision: 0, scanId: '', jobDetail: '',
+  source: null, awaitingScanId: false, analysis: null, activeClip: -1, stopAt: null, results: null,
+  previewMode: 'source', project: null, activePart: 0, sourceTime: 0,
+};
+const moments = () => state.analysis?.moments || [];
+const activeMoment = () => moments()[state.activeClip];
+const clipParts = moment => moment?.ranges || (moment ? [{start: moment.start, end: moment.end}] : []);
+const activePart = () => clipParts(activeMoment())[state.activePart];
+const totalPartsTime = parts => parts.reduce((time, part) => time + part.end - part.start, 0);
+const minPartLength = .1;
+const maxClipParts = 16;
+const duration = () => state.analysis?.duration || 0;
+const busy = () => state.pending || ['fetching', 'analyzing', 'exporting'].includes(state.status);
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const pad = value => String(value).padStart(2, '0');
+const clipNumber = index => pad(index + 1);
+const clipName = (moment, index) => moment.title || `Clip ${clipNumber(index)}`;
+const escapeHtml = text => String(text).replace(/[&<>"]/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[char]));
+const media = path => `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+
+function sourceAt(offset, parts) {
+  for (const part of parts) {
+    const span = part.end - part.start;
+    if (offset < span - .000001) return part.start + Math.max(0, offset);
+    offset -= span;
+  }
+  return parts.at(-1)?.end ?? 0;
+}
+
+function outputAt(time, parts) {
+  let offset = 0;
+  let end = null;
+  for (const part of parts) {
+    if (part.start <= time && time < part.end) return offset + time - part.start;
+    offset += part.end - part.start;
+    if (time === part.end) end = offset;
+  }
+  return end;
+}
+
+function timecode(seconds) {
+  const time = Math.floor(Math.max(0, seconds || 0));
+  const hours = Math.floor(time / 3600);
+  const minutes = Math.floor(time / 60) % 60;
+  return `${hours ? `${pad(hours)}:` : ''}${pad(minutes)}:${pad(time % 60)}`;
+}
+
+function preciseTime(seconds) {
+  const ms = Math.round(Math.max(0, seconds) * 1000);
+  return `${timecode(ms / 1000)}.${String(ms % 1000).padStart(3, '0')}`;
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+async function api(path, body) {
+  const response = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: {'X-Token': token, 'Content-Type': 'application/json'},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : {};
+  if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+  return result;
+}
+
+function settings() {
+  const result = {};
+  for (const field of $$('[data-k]')) {
+    if (field.type === 'radio' && !field.checked) continue;
+    if (field.type === 'number' && field.value === '') continue;
+    if (field.type === 'number') result[field.dataset.k] = field.valueAsNumber;
+    else if (field.type === 'checkbox') result[field.dataset.k] = field.checked;
+    else result[field.dataset.k] = field.value;
+  }
+  return result;
+}
+
+const defaultSettings = settings();
+let committedSettings = defaultSettings;
+const undoStack = [];
+const redoStack = [];
+let editVersion = 0;
+let savedEditVersion = 0;
+let saveTimer;
+let saving = null;
+let saveError = '';
+
+function draftSnapshot() {
+  return {settings: settings(), moments: structuredClone(moments()),
+    rank_provider: state.analysis?.rank_provider, active_clip: activeMoment()?.id, active_part: state.activePart};
+}
+
+function applySettings(values) {
+  const fields = {...defaultSettings, ...values};
+  for (const field of $$('[data-k]')) {
+    const key = field.dataset.k;
+    const value = fields[key];
+    if (field.type === 'checkbox') field.checked = value === true;
+    else if (field.type === 'radio') field.checked = field.value === value;
+    else if (key === 'focus') field.value = {left: 0, center: 50, right: 100}[value] ?? value;
+    else field.value = value ?? '';
+    if (field.type === 'select-one' && field.selectedIndex < 0) field.value = defaultSettings[key];
+  }
+  committedSettings = settings();
+  updateSettingsControls();
+}
+
+function renderSaveState() {
+  const button = $('#save-state');
+  button.hidden = !state.project;
+  button.disabled = !saveError || Boolean(saving);
+  const dirty = editVersion !== savedEditVersion;
+  button.dataset.state = saveError ? 'error' : dirty ? 'pending' : 'saved';
+  button.title = saveError || 'This project is saved on this computer';
+  button.classList.toggle('error', Boolean(saveError));
+  setText(button, saveError ? 'Retry save' : dirty ? 'Saving…' : 'Saved');
+}
+
+function queueSave() {
+  if (!state.project) return;
+  editVersion++;
+  saveError = '';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveDraft, 220);
+  renderSaveState();
+}
+
+function saveDraft() {
+  clearTimeout(saveTimer);
+  if (saving) return saving;
+  if (!state.project || savedEditVersion === editVersion) return Promise.resolve(true);
+  const scanId = state.scanId;
+  saving = (async () => {
+    while (scanId === state.scanId && state.project && savedEditVersion !== editVersion) {
+      const version = editVersion;
+      const draft = draftSnapshot();
+      try {
+        const project = await api('/api/project/save', {...draft, moments: draft.moments.map(clipPayload),
+          scan_id: scanId, version: state.project.version});
+        if (!state.analysis || scanId !== state.scanId) return false;
+        state.project = project;
+        savedEditVersion = version;
+        saveError = '';
+      } catch (error) {
+        if (scanId === state.scanId) {
+          saveError = error.message;
+          addLog(['✗ ' + error.message]);
+        }
+        return false;
+      }
+    }
+    return true;
+  })().finally(() => { saving = null; renderSaveState(); });
+  return saving;
+}
+
+function updateHistory() {
+  $('#undo').disabled = busy() || !undoStack.length;
+  $('#redo').disabled = busy() || !redoStack.length;
+}
+
+function commitEdit(before) {
+  if (!state.analysis || JSON.stringify(before) === JSON.stringify(draftSnapshot())) return false;
+  undoStack.push(before);
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack.length = 0;
+  updateHistory();
+  queueSave();
+  return true;
+}
+
+function restoreDraft(from, to) {
+  if (!state.analysis || busy() || !from.length) return;
+  to.push(draftSnapshot());
+  const draft = from.pop();
+  const time = playheadTime();
+  state.analysis.moments = draft.moments;
+  state.analysis.rank_provider = draft.rank_provider;
+  state.activeClip = moments().length ? Math.max(0, moments().findIndex(clip => clip.id === draft.active_clip)) : -1;
+  state.activePart = draft.active_part;
+  applySettings(draft.settings);
+  renderTimeline();
+  renderMoments();
+  renderClipEditor();
+  refreshCues();
+  refreshPreview(time);
+  updateHistory();
+  queueSave();
+}
+
+$('#undo').addEventListener('click', () => restoreDraft(undoStack, redoStack));
+$('#redo').addEventListener('click', () => restoreDraft(redoStack, undoStack));
+$('#save-state').addEventListener('click', saveDraft);
+window.addEventListener('beforeunload', event => {
+  if (state.project && editVersion !== savedEditVersion) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
+// Tools and theme.
+function openPanel(name, reveal = false) {
+  for (const button of $$('#tools [data-panel]')) {
+    const active = button.dataset.panel === name;
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+  }
+  $('#inspector').scrollTop = 0;
+  if (reveal && matchMedia('(max-width: 1000px)').matches) {
+    const top = matchMedia('(max-width: 600px)').matches ? $('#tools') : $('#inspector');
+    top.scrollIntoView({block: 'start'});
+  }
+  if (name === 'activity') $('#log').scrollTop = $('#log').scrollHeight;
+  if (name === 'captions') refreshCues();
+}
+
+$('#tools').addEventListener('click', event => {
+  const tool = event.target.closest('[data-panel]');
+  if (tool) openPanel(tool.dataset.panel, true);
+});
+
+function setIconButton(button, icon, label) {
+  button.querySelector('use').setAttribute('href', '#i-' + icon);
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const light = theme === 'light';
+  setIconButton($('#theme-toggle'), light ? 'moon' : 'sun', `Switch to ${light ? 'dark' : 'light'} theme`);
+  setText($('#theme-label'), light ? 'Dark' : 'Light');
+  drawAudio();
+}
+
+$('#theme-toggle').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyTheme(theme);
+  try { localStorage.setItem('vc-theme', theme); } catch {}
+});
+
+const universal = {caption_style: 'pop', caption_color: 'yellow', caption_position: 'bottom', caption_outline: true};
+const setting = key => $(`[data-k="${key}"]`);
+const providerKeys = {};
+
+function updateCaptionSample(applied = false) {
+  const sample = $('#caption-sample');
+  sample.dataset.style = setting('caption_style').value;
+  sample.dataset.position = setting('caption_position').value;
+  sample.dataset.outline = setting('caption_outline').checked;
+  sample.style.setProperty('--caption-color', setting('caption_color').selectedOptions[0].dataset.color);
+  setText($('#preset-status'), (applied ? 'Applied: ' : '') + 'Pop · Yellow · Bottom · Outline on');
+}
+
+$('#universal-caption').addEventListener('click', () => {
+  const before = draftSnapshot();
+  for (const [key, value] of Object.entries(universal)) {
+    const field = setting(key);
+    if (field.type === 'checkbox') field.checked = value;
+    else field.value = value;
+  }
+  updateCaptionSample(true);
+  committedSettings = settings();
+  if (commitEdit(before)) refreshPreview();
+});
+
+function updateSettingsControls() {
+  const vertical = setting('vertical').checked;
+  for (const choice of $$('#layout input')) choice.disabled = !vertical;
+  const layout = $('#layout input:checked').value;
+  $('#crop-focus').hidden = !(vertical && ['crop', 'follow'].includes(layout));
+  const layoutHints = {
+    auto: 'Centers a single person when detected and keeps the full picture in wider shots.',
+    crop: 'Use Auto frame if people or graphics sit outside a fixed crop.',
+    follow: 'Follows visible speakers using face and mouth motion. Uses the crop position above if the track is lost, and Blur fill if no face is found.',
+  };
+  $('#layout-hint').hidden = !vertical || !layoutHints[layout];
+  setText($('#layout-hint'), layoutHints[layout] || '');
+  updateCaptionSample();
+  updateRankingSettings();
+  updatePublishingSettings();
+}
+
+function updateRankingSettings() {
+  const provider = setting('ranking_provider').selectedOptions[0];
+  const cloud = provider.value !== 'local';
+  $('#cloud-ranking').hidden = !cloud;
+  $('#ranking-key').value = providerKeys[provider.value] || '';
+  setText($('#ranking-key-hint'), cloud ? `Leave blank to use ${provider.dataset.key} from the app's environment.` : '');
+  setText($('#source-note'), cloud
+    ? 'The selected AI provider receives transcript excerpts and scan signals. Video processing stays on this computer.'
+    : 'Analysis and export run on this computer.');
+  setText($('#discovery-provider'), cloud ? `${provider.textContent} receives your prompt and transcript excerpts.`
+    : 'Searches the local transcript for names, topics, or quotes.');
+}
+
+function publishingProvider() {
+  const provider = setting('metadata_provider').value;
+  return provider === 'ranking' ? setting('ranking_provider').value : provider;
+}
+
+function updatePublishingSettings() {
+  const provider = [...setting('ranking_provider').options].find(option => option.value === publishingProvider());
+  const variable = provider.dataset.key;
+  $('#cloud-publishing').hidden = !variable;
+  $('#metadata-key').value = providerKeys[provider.value] || '';
+  setting('metadata_model').placeholder = provider.value === setting('ranking_provider').value
+    ? setting('ranking_model').value.trim() || 'Provider default' : 'Provider default';
+  setText($('#metadata-key-hint'), variable ? `Leave blank to use ${variable} from the app's environment.` : '');
+  setText($('#publishing-note'), variable
+    ? `After export, ${provider.textContent} uses the clip transcript and title to write a YouTube title, description, and social caption.`
+    : 'Choose Gemini or OpenRouter Free to write a YouTube title, description, and social caption from each clip.');
+}
+
+setting('ranking_provider').addEventListener('change', () => {
+  setting('ranking_model').value = '';
+  if (setting('metadata_provider').value === 'ranking') setting('metadata_model').value = '';
+});
+setting('metadata_provider').addEventListener('change', () => {
+  setting('metadata_model').value = '';
+});
+$('#ranking-key').addEventListener('input', event => {
+  providerKeys[setting('ranking_provider').value] = event.target.value;
+  updatePublishingSettings();
+});
+$('#metadata-key').addEventListener('input', event => {
+  const provider = publishingProvider();
+  providerKeys[provider] = event.target.value;
+  if (provider === setting('ranking_provider').value) $('#ranking-key').value = event.target.value;
+});
+const previewSettings = new Set(['vertical', 'layout', 'focus', 'captions', 'caption_style', 'caption_color',
+  'caption_outline', 'caption_position', 'titles', 'loudnorm', 'fades', 'progress_bar', 'watermark', 'whisper_model']);
+document.addEventListener('change', event => {
+  const key = event.target.dataset.k;
+  if (!key) return;
+  const before = {...draftSnapshot(), settings: committedSettings};
+  committedSettings = settings();
+  updateSettingsControls();
+  if (commitEdit(before) && previewSettings.has(key)) refreshPreview();
+  if (key === 'whisper_model') refreshCues();
+});
+
+// Import dialog and local folder navigation.
+let sourceMode = 'file';
+let pickingFile = false;
+let folderRequest = 0;
+let folder = null;
+const sourceField = () => $(sourceMode === 'youtube' ? '#youtube' : '#path');
+
+function showError(element, message) {
+  setText(element, message || '');
+  element.hidden = !message;
+}
+
+function showImportForm() {
+  folderRequest++;
+  $('#file-picker').hidden = true;
+  $('#source-form').hidden = false;
+  setText($('#import-heading'), 'Import media');
+  sourceField().focus();
+}
+
+function selectSource(mode) {
+  sourceMode = mode;
+  const youtube = mode === 'youtube';
+  for (const button of $$('#source-choice [data-source]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.source === mode));
+  }
+  $('#file-source').hidden = youtube;
+  $('#youtube-source').hidden = !youtube;
+  setText($('#scan-label'), youtube ? 'Fetch & scan' : 'Scan for highlights');
+  showError($('#source-error'), '');
+}
+
+function openImport(mode) {
+  selectSource(mode);
+  if (!dialog.open) dialog.showModal();
+  showImportForm();
+}
+
+async function chooseLocalFile() {
+  if (busy() || pickingFile) return;
+  const field = $('#path');
+  pickingFile = true;
+  updateStatus(state.status);
+  try {
+    const {path} = await api('/api/pick-file', {path: field.value.trim()});
+    if (!path) return;
+    field.value = path;
+    openImport('file');
+  } catch (error) {
+    openImport('file');
+    showError($('#source-error'), `${error.message} Paste a file path or browse folders in the app.`);
+  } finally {
+    pickingFile = false;
+    updateStatus(state.status);
+  }
+}
+
+document.addEventListener('click', event => {
+  const menu = $('#import-options');
+  const source = event.target.closest('[data-open-source]');
+  if (source && !busy() && !pickingFile) {
+    menu.open = false;
+    const mode = source.dataset.openSource;
+    if (mode === 'file') chooseLocalFile();
+    else openImport(mode === 'youtube' ? 'youtube' : 'file');
+  } else if (!menu.contains(event.target)) {
+    menu.open = false;
+  }
+});
+$('#import-options').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  $('#import-options').open = false;
+  $('#import-options summary').focus();
+});
+$('#source-choice').addEventListener('click', event => {
+  const source = event.target.closest('[data-source]');
+  if (!source) return;
+  selectSource(source.dataset.source);
+  sourceField().focus();
+});
+$('#close-import').addEventListener('click', () => dialog.close());
+dialog.addEventListener('click', event => {
+  if (event.target === dialog) dialog.close();
+});
+dialog.addEventListener('cancel', event => {
+  if ($('#file-picker').hidden) return;
+  event.preventDefault();
+  showImportForm();
+});
+dialog.addEventListener('close', () => {
+  folderRequest++;
+  if (document.activeElement === document.body && !busy()) $('#import-media').focus();
+});
+
+async function browseFolder(path) {
+  const request = ++folderRequest;
+  const list = $('#bl');
+  folder = null;
+  $('#bup').disabled = true;
+  setText(list, 'Loading folders…');
+  try {
+    const result = await api('/api/browse' + (path ? '?path=' + encodeURIComponent(path) : ''));
+    if (request !== folderRequest) return;
+    folder = result;
+    $('#bp').value = result.path;
+    $('#bup').disabled = !result.parent || result.parent === result.path;
+    list.innerHTML = result.error ? `<p class="note error">${escapeHtml(result.error)}</p>` : result.entries.map((entry, index) => `
+      <button type="button" class="quiet" data-entry="${index}"><svg class="icon" aria-hidden="true"><use href="#i-${entry.dir ? 'folder' : 'film'}"/></svg>
+      <span class="truncate">${escapeHtml(entry.name)}</span>${entry.dir ? '' : `<span class="file-size">${(entry.size / 1048576).toFixed(1)} MB</span>`}</button>
+    `).join('') || '<p class="note">No videos or folders here.</p>';
+  } catch (error) {
+    if (request === folderRequest) setText(list, error.message);
+  }
+}
+
+$('#browse').addEventListener('click', chooseLocalFile);
+$('#browse-folders').addEventListener('click', () => {
+  $('#source-form').hidden = true;
+  $('#file-picker').hidden = false;
+  setText($('#import-heading'), 'Choose a video');
+  $('#bp').focus();
+  browseFolder($('#path').value.trim().replace(/[^\\/]*$/, ''));
+});
+$('#back-to-import').addEventListener('click', showImportForm);
+$('#browse-form').addEventListener('submit', event => {
+  event.preventDefault();
+  browseFolder($('#bp').value.trim());
+});
+$('#bup').addEventListener('click', () => browseFolder(folder.parent));
+$('#bl').addEventListener('click', event => {
+  const button = event.target.closest('[data-entry]');
+  if (!button || !folder) return;
+  const entry = folder.entries[Number(button.dataset.entry)];
+  const separator = folder.path.includes('\\') ? '\\' : '/';
+  const path = folder.path.replace(/[\\/]$/, '') + separator + entry.name;
+  if (entry.dir) browseFolder(path);
+  else {
+    $('#path').value = path;
+    showImportForm();
+  }
+});
+
+$('#source-form').addEventListener('submit', event => {
+  event.preventDefault();
+  scanSource(sourceMode, sourceField().value.trim());
+});
+$('#rescan').addEventListener('click', () => {
+  if (state.source) scanSource(state.source.mode, state.source.value);
+});
+
+for (const button of $$('[data-close-dialog]')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+
+$('#projects').addEventListener('click', async () => {
+  const projects = $('#project-dialog');
+  projects.showModal();
+  const list = $('#project-list');
+  setText(list, 'Loading projects…');
+  showError($('#project-error'), '');
+  try {
+    const {projects} = await api('/api/projects');
+    const date = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+    list.innerHTML = projects.map(project => `
+      <button type="button" data-project="${escapeHtml(project.id)}"><span class="truncate">${escapeHtml(project.name)}</span>
+        <span class="note">${date.format(project.updated * 1000)}</span></button>`).join('')
+      || '<p class="note">No saved projects yet. Scan a video to create one.</p>';
+  } catch (error) {
+    setText(list, '');
+    showError($('#project-error'), error.message);
+  }
+});
+
+$('#project-list').addEventListener('click', async event => {
+  const button = event.target.closest('[data-project]');
+  if (!button || busy()) return;
+  state.pending = true;
+  state.revision++;
+  updateStatus(state.status);
+  try {
+    if (!await saveDraft()) throw new Error(saveError || 'Could not save your current project.');
+    await api('/api/project/open', {id: button.dataset.project});
+    state.source = null;
+    state.awaitingScanId = true;
+    resetReview();
+    $('#project-dialog').close();
+    openPanel('clips');
+    updateStatus('ready');
+  } catch (error) {
+    showError($('#project-error'), error.message);
+  } finally {
+    state.pending = false;
+    updateStatus(state.status);
+  }
+});
+
+async function scanSource(mode, value) {
+  if (busy() || pickingFile) return;
+  const youtube = mode === 'youtube';
+  if (!value) {
+    showError($('#source-error'), youtube ? 'Paste a YouTube video link first.' : 'Pick a video file first.');
+    return;
+  }
+  showError($('#source-error'), '');
+  showError($('#scan-error'), '');
+  state.pending = true;
+  state.revision++;
+  updateStatus(state.status);
+  try {
+    if (!await saveDraft()) throw new Error(saveError || 'Could not save your current project.');
+    const request = {[youtube ? 'url' : 'path']: value, settings: settings()};
+    if (request.settings.ranking_provider !== 'local') request.ranking_api_key = $('#ranking-key').value.trim();
+    await api('/api/analyze', request);
+    state.source = {mode, value};
+    state.awaitingScanId = true;
+    resetReview();
+    if (dialog.open) dialog.close();
+    openPanel('clips');
+    updateStatus(youtube ? 'fetching' : 'analyzing');
+    updateProgress(0);
+  } catch (error) {
+    showError($(dialog.open ? '#source-error' : '#scan-error'), error.message);
+    if (!dialog.open) addLog(['✗ ' + error.message]);
+  } finally {
+    state.pending = false;
+    updateStatus(state.status);
+  }
+}
+
+// Dashboard job lifecycle.
+const statusLabels = {
+  idle: 'Ready to import', fetching: 'Downloading from YouTube', analyzing: 'Scanning for highlights',
+  ready: 'Ready to review', exporting: 'Exporting clips', done: 'Export complete', error: 'Job failed',
+  disconnected: 'Server disconnected',
+};
+
+function updateStatus(status) {
+  const changed = status !== state.status;
+  state.status = status;
+  const working = busy();
+  const label = statusLabels[status] || status;
+  const importLocked = working || pickingFile;
+  setText($('#stxt'), pickingFile ? 'Waiting for the file picker' : label);
+  setText($('#activity-status'), label);
+  $('#led').dataset.state = importLocked ? 'busy' : status;
+  $('#import-options').hidden = importLocked;
+  for (const button of $$('[data-open-source], #scan, #browse, #browse-folders, #rescan, #source-choice button, #projects, [data-project]')) button.disabled = importLocked;
+  $('#compare-rankings').disabled = working || !state.analysis;
+  updateDiscoveryControls();
+  const step = ['done', 'exporting'].includes(status) ? 'export' : state.analysis ? 'review' : 'import';
+  for (const item of $$('.workflow [data-step]')) {
+    if (item.dataset.step === step) item.setAttribute('aria-current', 'step');
+    else item.removeAttribute('aria-current');
+  }
+  updateExport();
+  updateHistory();
+  if (changed) renderMedia();
+}
+
+function updateProgress(fraction, detail = '') {
+  if (fraction === null) {
+    $('#prog').removeAttribute('value');
+    setText($('#progress-label'), 'Working');
+  } else {
+    const percent = Math.round(clamp(fraction || 0, 0, 1) * 100);
+    $('#prog').value = percent;
+    setText($('#progress-label'), `${percent}%`);
+  }
+  if (detail !== state.jobDetail) {
+    state.jobDetail = detail;
+    $('#progress-detail').hidden = !detail;
+    setText($('#progress-detail'), detail);
+    if (state.status === 'analyzing' && !state.analysis) renderMedia();
+  }
+}
+
+function addLog(lines) {
+  if (!lines.length) return;
+  const log = $('#log');
+  for (const line of lines) {
+    const entry = document.createElement('div');
+    entry.textContent = line;
+    if (line.startsWith('✓')) entry.className = 'ok';
+    if (line.startsWith('✗')) entry.className = 'bad';
+    log.append(entry);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  const revision = state.revision;
+  const stale = () => state.pending || revision !== state.revision;
+  try {
+    if (stale()) return;
+    const job = await api('/api/state?since=' + state.since);
+    if (stale()) return;
+    state.since = job.log_len;
+    addLog(job.log);
+    if (job.scan_id !== state.scanId) {
+      state.scanId = job.scan_id;
+      if (!state.awaitingScanId) {
+        state.source = null;
+        resetReview();
+      }
+      state.awaitingScanId = false;
+    }
+    const changed = state.status !== job.status;
+    updateStatus(job.status);
+    updateProgress(job.progress, job.detail);
+    if (!state.analysis && (job.source || ['ready', 'exporting', 'done'].includes(job.status))) {
+      const analysis = await api('/api/analysis');
+      if (stale() || analysis.id !== state.scanId) return;
+      loadAnalysis(analysis);
+    }
+    if (job.status === 'exporting' && state.results) clearResults();
+    if (job.status === 'done' && !state.results) showResults(job);
+    if (job.status === 'error' && !state.analysis) showError($('#scan-error'), job.error);
+    if (job.status === 'error' && state.analysis && changed) openErrorPanel();
+  } catch (error) {
+    if (!stale() && state.status !== 'disconnected') {
+      addLog(['✗ ' + error.message]);
+      updateStatus('disconnected');
+      updateProgress(0);
+    }
+  } finally {
+    setTimeout(poll, 650);
+  }
+}
+
+function resetReview() {
+  clearTimeout(saveTimer);
+  state.project = null;
+  editVersion = savedEditVersion = 0;
+  saveError = '';
+  undoStack.length = redoStack.length = 0;
+  state.analysis = null;
+  state.activeClip = -1;
+  state.activePart = 0;
+  state.sourceTime = 0;
+  state.stopAt = null;
+  titleBefore = null;
+  frameWindow = null;
+  resetCues();
+  resetDiscovery();
+  setPreviewMode('source');
+  clearPreview();
+  video.removeAttribute('src');
+  video.load();
+  $('#asset-image').hidden = true;
+  $('#asset-image').removeAttribute('src');
+  if (stopFilmstrip) stopFilmstrip();
+  $('#filmstrip').replaceChildren();
+  $('#scan-details').open = true;
+  clearResults();
+  showError($('#scan-error'), '');
+  renderMedia();
+  renderTimeline();
+  renderMoments();
+  renderClipEditor();
+  renderSaveState();
+  updateHistory();
+  updateTransport();
+}
+
+function loadAnalysis(analysis) {
+  state.analysis = analysis;
+  state.project = analysis.project || null;
+  if (state.project) {
+    applySettings(state.project.settings);
+    saveError = state.project.save_error || '';
+    if (saveError) editVersion++;
+  }
+  const path = analysis.source_path || analysis.moments[0]?.source;
+  if (analysis.source_url) state.source = {mode: 'youtube', value: analysis.source_url};
+  else if (path) state.source = {mode: 'file', value: path};
+  const saved = analysis.moments.findIndex(moment => moment.id === state.project?.active_clip);
+  const selected = saved >= 0 ? saved : analysis.moments.findIndex(moment => moment.selected);
+  state.activeClip = analysis.moments.length ? Math.max(0, selected) : -1;
+  state.activePart = clamp(state.project?.active_part ?? 0, 0, Math.max(0, clipParts(activeMoment()).length - 1));
+  state.sourceTime = activePart()?.start ?? 0;
+  $('#scan-details').open = state.activeClip < 0;
+  video.src = media('/media/source?scan=' + encodeURIComponent(analysis.id));
+  if (state.source) $(state.source.mode === 'youtube' ? '#youtube' : '#path').value = state.source.value;
+  renderMedia();
+  renderTimeline();
+  renderMoments();
+  renderClipEditor();
+  refreshCues();
+  renderSaveState();
+  updateStatus(state.status);
+}
+
+function renderMedia() {
+  const analysis = state.analysis;
+  const scanning = ['fetching', 'analyzing'].includes(state.status);
+  const youtube = state.source?.mode === 'youtube';
+  const pendingName = youtube ? 'YouTube video' : state.source?.value.split(/[\\/]/).at(-1);
+  const name = analysis?.name || pendingName || (scanning ? 'Video source' : '');
+  const text = analysis ? `${youtube ? 'YouTube' : 'Local file'} · ${analysis.info.width} × ${analysis.info.height}` : statusLabels[state.status];
+  $('#empty-library').hidden = Boolean(name);
+  $('#asset').hidden = !name;
+  setText($('#media-count'), name ? '1' : '0');
+  setText($('#asset-name'), name);
+  $('#asset-name').title = name;
+  setText($('#asset-info'), text);
+  $('#asset-duration').hidden = !analysis;
+  setText($('#asset-duration'), timecode(duration()));
+  $('#rescan').hidden = !state.source || scanning;
+  setText($('#pvname'), name);
+  $('#pvname').hidden = !name;
+  let title = 'Your preview goes here';
+  let description = 'Import a video to find highlights and preview your clips.';
+  if (analysis) {
+    title = video.error ? 'Preview unavailable' : 'Loading preview';
+    description = video.error ? 'This format can still be exported. H.264 MP4 works best for previews.' : 'Opening the source video.';
+  } else if (scanning) {
+    title = statusLabels[state.status];
+    description = state.jobDetail || 'The source and its timeline will appear here when the scan finishes.';
+  } else if (state.status === 'error') {
+    title = 'Could not scan this video';
+    description = 'Check the media panel or Activity for details.';
+  }
+  if (state.previewMode === 'export') {
+    title = previewError ? 'Could not render preview' : 'Rendering export preview';
+    description = previewError || 'Using your trim, crop, titles, and captions. This can take a moment.';
+  }
+  video.hidden = state.previewMode !== 'source' || !canSeek();
+  $('#output-frame').hidden = state.previewMode !== 'export' || !previewReady();
+  $('#empty-monitor').hidden = !video.hidden || !$('#output-frame').hidden;
+  $('#retry-preview').hidden = state.previewMode !== 'export' || !previewError;
+  setText($('#preview-title'), title);
+  setText($('#preview-note'), description);
+}
+
+// Find additional highlights in the source transcript.
+let discoveryPicks = [];
+let discoveryRequest = 0;
+let discoveryPending = false;
+
+function updateDiscoveryControls() {
+  $('#discovery').hidden = !state.analysis?.info.has_audio;
+  $('#find-clips').disabled = !state.analysis || busy() || discoveryPending;
+}
+
+function resetDiscovery() {
+  discoveryRequest++;
+  discoveryPending = false;
+  discoveryPicks = [];
+  $('#discovery').open = false;
+  $('#clip-prompt').value = '';
+  showError($('#discovery-status'), '');
+  renderDiscoveryPicks();
+}
+
+function renderDiscoveryPicks() {
+  const existing = new Set(moments().map(moment => moment.id));
+  $('#discovery-picks').innerHTML = discoveryPicks.map((pick, index) => `
+    <li><strong class="note mono">${preciseTime(pick.start)}–${preciseTime(pick.end)}</strong>
+      <h3>${escapeHtml(pick.title)}</h3><p class="note">${escapeHtml(pick.ai_reason || pick.local_reason)}</p>
+      ${pick.excerpt ? `<blockquote class="evidence-quote">${escapeHtml(pick.excerpt)}</blockquote>` : ''}
+      <div class="part-actions">
+        <button type="button" data-discovery-watch="${index}">Watch</button>
+        <button type="button" data-discovery-add="${index}">${existing.has(pick.id) ? 'Open clip' : 'Add clip'}</button>
+      </div></li>`).join('');
+}
+
+$('#discovery-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const prompt = $('#clip-prompt').value.trim();
+  if (!prompt || !state.analysis || busy() || discoveryPending) return;
+  const request = ++discoveryRequest;
+  const scanId = state.scanId;
+  const current = settings();
+  const status = $('#discovery-status');
+  discoveryPending = true;
+  discoveryPicks = [];
+  renderDiscoveryPicks();
+  updateDiscoveryControls();
+  showError(status, 'Searching the transcript. Transcribing first if needed…');
+  try {
+    const {picks, note} = await api('/api/discover', {prompt, scan_id: scanId, settings: current,
+      ranking_api_key: providerKeys[current.ranking_provider]?.trim() || ''});
+    if (request !== discoveryRequest) return;
+    discoveryPicks = picks;
+    renderDiscoveryPicks();
+    showError(status, note);
+  } catch (error) {
+    if (request === discoveryRequest) showError(status, error.message);
+  } finally {
+    if (request === discoveryRequest) {
+      discoveryPending = false;
+      updateDiscoveryControls();
+    }
+  }
+});
+
+$('#discovery-picks').addEventListener('click', event => {
+  const button = event.target.closest('[data-discovery-add], [data-discovery-watch]');
+  if (!button || busy()) return;
+  const pick = discoveryPicks[Number(button.dataset.discoveryAdd ?? button.dataset.discoveryWatch)];
+  if (button.hasAttribute('data-discovery-watch')) {
+    setPreviewMode('source');
+    seekTo(pick.start);
+    state.stopAt = pick.end;
+    play();
+    return;
+  }
+  const existing = moments().findIndex(moment => moment.id === pick.id);
+  if (existing >= 0) return focusClip(existing);
+  const before = draftSnapshot();
+  moments().push({...structuredClone(pick), selected: true});
+  renderTimeline();
+  renderMoments();
+  focusClip(moments().length - 1, 0, true, false);
+  commitEdit(before);
+});
+
+// Highlight selection and trim controls.
+const providerNames = {local: 'Local', gemini: 'Gemini', openrouter: 'OpenRouter Free'};
+
+function clipPayload(moment) {
+  const {id, start, end, title, selected, ranges, caption_edits = {}} = moment;
+  return {id, start, end, title, selected, ranges, caption_edits};
+}
+
+function rankingEvidence(moment) {
+  const provider = state.analysis.rank_provider;
+  const rank = state.analysis.rankings?.[provider]?.picks.find(pick => pick.id === moment.id);
+  return rank || (moment.ranked_by === provider ? moment : {...moment, ai_rank: null, ai_reason: ''});
+}
+
+function renderMoments() {
+  const ranking = state.analysis?.rank_provider;
+  const note = state.analysis?.ranking_note || '';
+  const rankingNote = ranking === 'local' && note.startsWith('Using local ranking.') ? note
+    : state.analysis?.rankings?.[ranking]?.note || note;
+  setText($('#ranking-summary'), rankingNote);
+  $('#ranking-summary').hidden = !rankingNote;
+  $('#moments').innerHTML = moments().map((moment, index) => `
+    <div class="clip-row">
+      <button type="button" class="quiet" data-clip="${index}"><span class="clip-no">${clipNumber(index)}</span>
+        <span class="clip-summary"><span class="truncate" data-clip-name></span><small class="mono" data-clip-time></small></span></button>
+      <input type="checkbox" data-include="${index}" aria-label="Include clip ${clipNumber(index)}">
+    </div>`).join('');
+  $('#empty-highlights').hidden = Boolean(moments().length);
+  setText($('#empty-highlights'), state.analysis ? 'No highlights found. Try different scan settings.' : 'Your scan results will appear here.');
+  renderDiscoveryPicks();
+  updateClips();
+}
+
+function updateClips() {
+  const rows = $$('#moments .clip-row');
+  moments().forEach((moment, index) => {
+    const active = index === state.activeClip;
+    const title = clipName(moment, index);
+    const parts = clipParts(moment);
+    const range = parts.length > 1 ? `${parts.length} parts · ${timecode(totalPartsTime(parts))}`
+      : `${timecode(moment.start)}–${timecode(moment.end)}`;
+    const row = rows[index];
+    const button = row.querySelector('button');
+    row.classList.toggle('is-current', active);
+    button.setAttribute('aria-current', String(active));
+    button.title = title;
+    setText(row.querySelector('[data-clip-name]'), title);
+    const evidence = rankingEvidence(moment);
+    setText(row.querySelector('[data-clip-time]'), `${range} · ${evidence.ai_rank ? `AI #${evidence.ai_rank}` : moment.hype}`);
+    row.querySelector('input').checked = moment.selected;
+  });
+  for (const block of $$('#clip-track .track-clip')) {
+    const index = Number(block.dataset.clip);
+    const partIndex = Number(block.dataset.part);
+    const moment = moments()[index];
+    const part = clipParts(moment)[partIndex];
+    const active = index === state.activeClip && partIndex === state.activePart;
+    const title = clipName(moment, index);
+    const range = `${preciseTime(part.start)}–${preciseTime(part.end)}`;
+    block.classList.toggle('is-included', moment.selected);
+    block.classList.toggle('is-current', active);
+    block.setAttribute('aria-current', String(active));
+    block.setAttribute('aria-label', `Clip ${clipNumber(index)}, part ${partIndex + 1}: ${title}, ${range}`);
+    block.title = `${title} · ${range}`;
+    block.style.left = `${100 * part.start / duration()}%`;
+    block.style.width = `${100 * (part.end - part.start) / duration()}%`;
+  }
+  updateTrimHandles();
+  updateExport();
+}
+
+function updateTrimHandles() {
+  const part = activePart();
+  const track = $('#clip-track');
+  track.dataset.tightEdges = Boolean(part && (part.end - part.start) / duration() * track.clientWidth < 17);
+  for (const handle of $$('[data-trim]')) {
+    handle.hidden = !part;
+    if (!part) continue;
+    const edge = handle.dataset.trim;
+    handle.style.setProperty('--trim-edge', `${100 * part[edge] / duration()}%`);
+    handle.setAttribute('aria-label', `Trim ${edge} at ${preciseTime(part[edge])}`);
+  }
+}
+new ResizeObserver(updateTrimHandles).observe($('#clip-track'));
+
+function renderClipEditor() {
+  const moment = activeMoment();
+  $('#clip-edit').hidden = !moment;
+  $('#scan-settings').classList.toggle('inspector-section', Boolean(moment));
+  if (!moment) return;
+  setText($('#clip-heading'), `Clip ${clipNumber(state.activeClip)}`);
+  const evidence = rankingEvidence(moment);
+  setText($('#clip-score'), evidence.ai_rank ? `AI #${evidence.ai_rank}` : `${moment.hype} score`);
+  const reason = evidence.ai_reason || evidence.local_reason || 'Selected from the scan signals.';
+  const source = evidence.ai_reason ? `${providerNames[evidence.ranked_by]} · ` : '';
+  setText($('#clip-reason'), source + reason);
+  setText($('#clip-excerpt'), evidence.excerpt ? `“${evidence.excerpt}”` : 'No transcript excerpt for this highlight.');
+  $('#clip-title').value = moment.title;
+  $('#alt-titles').hidden = !moment.alt_titles?.length;
+  $('#alt-list').innerHTML = (moment.alt_titles || []).map((title, index) => `<button type="button" data-alt="${index}">${escapeHtml(title)}</button>`).join('');
+  $('#clip-parts').innerHTML = clipParts(moment).map((_, index) => `
+    <button type="button" data-part-select="${index}">Part ${index + 1} <span class="mono"></span></button>`).join('');
+  updateClipTimes(moment);
+  updateTransport();
+}
+
+function updateClipTimes(moment) {
+  const part = activePart();
+  const parts = clipParts(moment);
+  $('#clip-start').value = part.start;
+  $('#clip-end').value = part.end;
+  setText($('#clip-meta'), `${moment.category} · ${totalPartsTime(parts).toFixed(2)} s`);
+  for (const [index, button] of [...$$('[data-part-select]')].entries()) {
+    button.setAttribute('aria-pressed', String(index === state.activePart));
+    setText(button.querySelector('span'), `${preciseTime(parts[index].start)}–${preciseTime(parts[index].end)}`);
+  }
+  updatePartActions();
+}
+
+function focusClip(index, part = 0, reveal = true, save = true) {
+  if (document.activeElement.matches('#clip-title, #clip-start, #clip-end, [data-cue-text]')) document.activeElement.blur();
+  const changed = state.activeClip !== index || state.activePart !== part;
+  state.activeClip = index;
+  state.activePart = part;
+  renderClipEditor();
+  updateClips();
+  video.pause();
+  exportVideo.pause();
+  if (state.previewMode === 'export') refreshPreview(activePart().start);
+  else seekTo(activePart().start);
+  if (changed && save) queueSave();
+  if (reveal) openPanel('clips', true);
+  else refreshCues();
+}
+
+function pickClip(event) {
+  const button = event.target.closest('[data-clip]');
+  if (!button) return;
+  const reveal = event.currentTarget.id === 'clip-track' || $('#panel-captions').hidden;
+  focusClip(Number(button.dataset.clip), Number(button.dataset.part ?? 0), reveal);
+}
+
+$('#moments').addEventListener('click', pickClip);
+$('#clip-track').addEventListener('click', pickClip);
+$('#moments').addEventListener('change', event => {
+  if (!event.target.matches('[data-include]')) return;
+  const before = draftSnapshot();
+  moments()[Number(event.target.dataset.include)].selected = event.target.checked;
+  updateClips();
+  commitEdit(before);
+});
+let titleBefore = null;
+$('#clip-title').addEventListener('input', event => {
+  const moment = activeMoment();
+  if (!moment) return;
+  titleBefore ??= draftSnapshot();
+  moment.title = event.target.value;
+  updateClips();
+  queueSave();
+});
+$('#clip-title').addEventListener('change', () => {
+  if (titleBefore && commitEdit(titleBefore)) refreshPreview();
+  titleBefore = null;
+});
+$('#alt-list').addEventListener('click', event => {
+  const button = event.target.closest('[data-alt]');
+  if (!button) return;
+  const before = draftSnapshot();
+  const moment = activeMoment();
+  moment.title = moment.alt_titles[Number(button.dataset.alt)];
+  $('#clip-title').value = moment.title;
+  updateClips();
+  if (commitEdit(before)) refreshPreview();
+});
+
+const roundTime = time => Math.round(time * 1000000) / 1000000;
+
+function syncClipBounds(moment) {
+  const parts = clipParts(moment);
+  moment.start = Math.min(...parts.map(part => part.start));
+  moment.end = Math.max(...parts.map(part => part.end));
+  moment.length = roundTime(totalPartsTime(parts));
+}
+
+function setTrim(edge, time) {
+  const moment = activeMoment();
+  if (!moment || !Number.isFinite(time)) return;
+  const part = moment.ranges ? activePart() : moment;
+  const minLength = Math.min(moment.ranges ? minPartLength : 3, duration());
+  let lower = 0;
+  let upper = duration();
+  for (const other of moment.ranges || []) {
+    if (other.end <= part.start) lower = Math.max(lower, other.end);
+    if (other.start >= part.end) upper = Math.min(upper, other.start);
+  }
+  if (edge === 'start') part.start = clamp(roundTime(time), lower, Math.max(lower, roundTime(part.end - minLength)));
+  else part.end = clamp(roundTime(time), Math.min(upper, roundTime(part.start + minLength)), upper);
+  syncClipBounds(moment);
+  updateClipTimes(moment);
+  updateClips();
+}
+
+function commitTrim(before, time = playheadTime()) {
+  if (!commitEdit(before)) return;
+  state.stopAt = null;
+  refreshCues();
+  refreshPreview(time);
+}
+
+for (const field of [$('#clip-start'), $('#clip-end')]) {
+  field.addEventListener('change', () => {
+    const moment = activeMoment();
+    if (!moment) return;
+    const before = draftSnapshot();
+    setTrim(field.id === 'clip-start' ? 'start' : 'end', field.valueAsNumber);
+    updateClipTimes(moment);
+    commitTrim(before);
+  });
+}
+
+function setEdgeAtPlayhead(edge) {
+  if (!activePart()) return;
+  const before = draftSnapshot();
+  setTrim(edge, playheadTime());
+  commitTrim(before);
+}
+for (const button of $$('[data-set-edge]')) {
+  button.addEventListener('click', () => setEdgeAtPlayhead(button.dataset.setEdge));
+}
+
+function splitTime() {
+  const part = activePart();
+  const time = roundTime(playheadTime());
+  if (part && time >= roundTime(part.start + minPartLength) && time <= roundTime(part.end - minPartLength)) return time;
+  return null;
+}
+
+function newPartAtPlayhead() {
+  const start = clamp(roundTime(playheadTime()), 0, duration());
+  let end = Math.min(duration(), start + (setting('clip_length').valueAsNumber || 30));
+  for (const part of clipParts(activeMoment())) {
+    if (part.start <= start && start < part.end) return null;
+    if (start < part.start) end = Math.min(end, part.start);
+  }
+  return roundTime(end - start) >= minPartLength ? {start, end} : null;
+}
+
+function updatePartActions() {
+  const count = clipParts(activeMoment()).length;
+  const canAdd = count > 0 && count < maxClipParts;
+  $('#split-part').disabled = !canAdd || splitTime() === null;
+  $('#add-part').disabled = !canAdd || !newPartAtPlayhead();
+  $('#part-order').hidden = count < 2;
+  $('[data-part-move="-1"]').disabled = state.activePart === 0;
+  $('[data-part-move="1"]').disabled = state.activePart >= count - 1;
+}
+
+function changeParts(parts, active, before) {
+  activeMoment().ranges = parts;
+  state.activePart = active;
+  syncClipBounds(activeMoment());
+  transportVideo().pause();
+  renderTimeline();
+  renderClipEditor();
+  updateClips();
+  const time = activePart().start;
+  commitTrim(before, time);
+  if (state.previewMode === 'source') seekTo(time);
+}
+
+$('#clip-parts').addEventListener('click', event => {
+  const button = event.target.closest('[data-part-select]');
+  if (!button) return;
+  state.activePart = Number(button.dataset.partSelect);
+  transportVideo().pause();
+  updateClipTimes(activeMoment());
+  updateClips();
+  seekTo(activePart().start);
+  queueSave();
+});
+
+$('#split-part').addEventListener('click', () => {
+  const time = splitTime();
+  const parts = [...clipParts(activeMoment())];
+  if (time === null || parts.length >= maxClipParts) return;
+  const {start, end} = activePart();
+  parts.splice(state.activePart, 1, {start, end: time}, {start: time, end});
+  changeParts(parts, state.activePart + 1, draftSnapshot());
+});
+
+$('#add-part').addEventListener('click', () => {
+  const part = newPartAtPlayhead();
+  const parts = [...clipParts(activeMoment())];
+  if (!parts.length || !part || parts.length >= maxClipParts) return;
+  parts.push(part);
+  changeParts(parts, parts.length - 1, draftSnapshot());
+});
+
+$('#part-order').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  const parts = [...clipParts(activeMoment())];
+  if (!button || parts.length < 2) return;
+  const [part] = parts.splice(state.activePart, 1);
+  const index = clamp(state.activePart + Number(button.dataset.partMove || 0), 0, parts.length);
+  if (button.id !== 'remove-part') parts.splice(index, 0, part);
+  changeParts(parts, Math.min(index, parts.length - 1), draftSnapshot());
+});
+
+let trimDrag = null;
+for (const handle of $$('[data-trim]')) {
+  handle.addEventListener('pointerdown', event => {
+    const moment = activeMoment();
+    if (!moment || !event.isPrimary || event.button !== 0) return;
+    event.preventDefault();
+    handle.focus({preventScroll: true});
+    transportVideo().pause();
+    const scale = duration() / $('#clip-track').clientWidth;
+    trimDrag = {pointer: event.pointerId, before: draftSnapshot(), x: event.clientX, value: activePart()[handle.dataset.trim],
+      scale, playhead: playheadTime(), scan: state.scanId, clip: moment.id, part: state.activePart};
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    const drag = trimDrag;
+    if (!drag || drag.pointer !== event.pointerId || drag.scan !== state.scanId ||
+        drag.clip !== activeMoment()?.id || drag.part !== state.activePart) return;
+    const time = drag.value + (event.clientX - drag.x) * drag.scale;
+    const snap = $('#snap').checked && Math.abs(time - drag.playhead) <= 8 * drag.scale;
+    setTrim(handle.dataset.trim, snap ? drag.playhead : time);
+  });
+  const finish = (event, cancel) => {
+    const drag = trimDrag;
+    if (!drag || drag.pointer !== event.pointerId) return;
+    trimDrag = null;
+    if (drag.scan !== state.scanId || drag.clip !== activeMoment()?.id || drag.part !== state.activePart) return;
+    if (cancel) setTrim(handle.dataset.trim, drag.value);
+    else commitTrim(drag.before);
+  };
+  handle.addEventListener('pointerup', event => finish(event, false));
+  handle.addEventListener('pointercancel', event => finish(event, true));
+  handle.addEventListener('lostpointercapture', event => finish(event, true));
+  handle.addEventListener('click', event => {
+    if (!event.detail) seekTo(activePart()?.[handle.dataset.trim] ?? 0);
+  });
+}
+
+// Compare different rankings of the same scan without replacing the draft.
+const rankingDialog = $('#ranking-dialog');
+let comparing = '';
+
+function renderRankingColumn(provider, message) {
+  const column = $(`[data-ranking-column="${provider}"]`);
+  const ranking = state.analysis?.rankings?.[provider];
+  const picks = ranking?.picks || [];
+  setText(column.querySelector('[data-ranking-note]'), message || ranking?.note || 'Ready to rank this scan.');
+  column.querySelector('[data-apply-ranking]').hidden = !picks.length;
+  column.querySelector('.rank-picks').innerHTML = picks.map((pick, index) => `
+    <li><strong class="note mono">#${index + 1} · ${timecode(pick.start)} – ${timecode(pick.end)}${provider !== 'local' && !pick.ai_rank ? ' · Local fill' : ''}</strong>
+      <h3>${escapeHtml(pick.title)}</h3><p class="note">${escapeHtml(pick.ai_reason || pick.local_reason)}</p>
+      ${pick.excerpt ? `<blockquote class="evidence-quote">${escapeHtml(pick.excerpt)}</blockquote>` : ''}
+      <button type="button" class="text-button" data-watch-pick="${index}">Watch at ${timecode(pick.start)}</button></li>`).join('');
+  for (const button of $$('[data-run-ranking]')) button.disabled = Boolean(comparing) || busy();
+}
+
+$('#compare-rankings').addEventListener('click', () => {
+  if (!state.analysis || busy()) return;
+  $('#ranking-columns').innerHTML = Object.entries(providerNames).map(([provider, label]) => `
+    <section class="ranking-column" data-ranking-column="${provider}">
+      <h3>${label}</h3>
+      ${provider === 'local' ? '' : `<label class="field">${label} API key
+        <input type="password" autocomplete="off" spellcheck="false" data-compare-key="${provider}" placeholder="Use environment key"></label>
+        <button type="button" data-run-ranking>Run ${label}</button>`}
+      <p class="note" data-ranking-note role="status"></p>
+      <button type="button" data-apply-ranking aria-label="Use ${label} picks" hidden>Use these picks</button>
+      <ol class="rank-picks"></ol>
+    </section>`).join('');
+  for (const field of $$('[data-compare-key]')) field.value = providerKeys[field.dataset.compareKey] || '';
+  for (const provider of Object.keys(providerNames)) renderRankingColumn(provider, comparing === provider ? 'Ranking this scan…' : '');
+  rankingDialog.showModal();
+});
+
+rankingDialog.addEventListener('input', event => {
+  const provider = event.target.dataset.compareKey;
+  if (!provider) return;
+  providerKeys[provider] = event.target.value;
+  if (setting('ranking_provider').value === provider) $('#ranking-key').value = event.target.value;
+  updatePublishingSettings();
+});
+
+rankingDialog.addEventListener('click', async event => {
+  const column = event.target.closest('[data-ranking-column]');
+  if (!column || !state.analysis || busy()) return;
+  const provider = column.dataset.rankingColumn;
+  const picks = state.analysis.rankings?.[provider]?.picks;
+  const watch = event.target.closest('[data-watch-pick]');
+  if (watch) {
+    const pick = picks[Number(watch.dataset.watchPick)];
+    rankingDialog.close();
+    setPreviewMode('source');
+    seekTo(pick.start);
+    state.stopAt = pick.end;
+    play();
+    return;
+  }
+  if (event.target.closest('[data-apply-ranking]') && picks?.length) {
+    const before = draftSnapshot();
+    const ids = new Set(picks.map(pick => pick.id));
+    const byId = new Map(moments().map(moment => [moment.id, moment]));
+    for (const pick of picks) {
+      if (!byId.has(pick.id)) byId.set(pick.id, structuredClone(pick));
+    }
+    const first = picks[0].id;
+    state.analysis.moments = [...byId.values()].sort((a, b) => a.start - b.start);
+    for (const moment of moments()) moment.selected = ids.has(moment.id);
+    state.activeClip = moments().findIndex(moment => moment.id === first);
+    state.activePart = 0;
+    state.analysis.rank_provider = provider;
+    rankingDialog.close();
+    transportVideo().pause();
+    renderTimeline();
+    renderMoments();
+    renderClipEditor();
+    refreshCues();
+    if (state.previewMode === 'export') refreshPreview(activePart().start);
+    else seekTo(activePart().start);
+    commitEdit(before);
+    return;
+  }
+  if (!event.target.closest('[data-run-ranking]') || comparing) return;
+  const scanId = state.scanId;
+  comparing = provider;
+  renderRankingColumn(provider, 'Ranking this scan…');
+  let message = '';
+  try {
+    const model = setting('ranking_provider').value === provider ? setting('ranking_model').value : '';
+    const result = await api('/api/compare', {provider, model, scan_id: scanId, ranking_api_key: providerKeys[provider]?.trim() || ''});
+    if (scanId === state.scanId && state.analysis) {
+      const previous = state.analysis.rankings[provider];
+      if (result.picks.length || !previous?.picks.length) state.analysis.rankings[provider] = result;
+      else message = result.note;
+      updateClips();
+      renderClipEditor();
+    }
+  } catch (error) {
+    message = error.message;
+  } finally {
+    comparing = '';
+    if (rankingDialog.open) renderRankingColumn(provider, scanId === state.scanId ? message : '');
+  }
+});
+
+// Timed caption corrections are stored per clip at their original source timestamps.
+let cueRequest = 0;
+let visibleCues = [];
+let activeCue = -1;
+let captionBefore = null;
+
+function resetCues() {
+  cueRequest++;
+  activeCue = -1;
+  captionBefore = null;
+  visibleCues = [];
+  $('#cue-list').replaceChildren();
+  $('#cue-clip').hidden = true;
+  $('#generate-cues').hidden = true;
+  setText($('#cue-status'), 'Select a clip to edit its captions.');
+}
+
+function highlightCue(time) {
+  if (!visibleCues.length || $('#panel-captions').hidden) return;
+  const relative = state.previewMode === 'export' && previewReady()
+    ? exportVideo.currentTime : outputAt(time, clipParts(activeMoment()));
+  const index = relative === null ? -1 : visibleCues.findIndex(cue => cue.start <= relative && relative < cue.end);
+  if (index === activeCue) return;
+  $('#cue-list').children[activeCue]?.classList.remove('is-playing');
+  $('#cue-list').children[index]?.classList.add('is-playing');
+  activeCue = index;
+}
+
+async function refreshCues(generate = false) {
+  if ($('#panel-captions').hidden) return;
+  const moment = activeMoment();
+  if (!moment) return resetCues();
+  const request = ++cueRequest;
+  const scroll = $('#cue-list').scrollTop;
+  $('#cue-list').replaceChildren();
+  visibleCues = [];
+  activeCue = -1;
+  captionBefore = null;
+  $('#cue-clip').hidden = false;
+  setText($('#cue-clip'), `Clip ${clipNumber(state.activeClip)}`);
+  $('#generate-cues').hidden = true;
+  setText($('#cue-status'), generate ? 'Transcribing the source with local Whisper…' : 'Loading caption cues…');
+  try {
+    const result = await api('/api/captions', {scan_id: state.scanId, clip: clipPayload(moment), settings: settings(), generate});
+    if (request !== cueRequest) return;
+    visibleCues = result.cues;
+    $('#generate-cues').hidden = !result.needs_transcription;
+    const message = result.needs_transcription
+      ? generate ? 'Whisper could not transcribe the source. Check Activity and try again.' : 'Generate timed captions with local Whisper.'
+      : result.message || 'Edit the text or press Enter for a line break. The preview updates when you leave the field.';
+    setText($('#cue-status'), message);
+    $('#cue-list').innerHTML = result.cues.map((cue, index) => `
+      <div class="cue-row" data-cue="${index}">
+        <div class="section-title"><button type="button" class="text-button mono" data-cue-seek aria-label="Seek to caption ${index + 1}">${preciseTime(cue.start)}</button>
+        <button type="button" class="text-button" data-cue-reset ${Object.hasOwn(moment.caption_edits || {}, cue.id) ? '' : 'hidden'}>Reset</button></div>
+        <textarea class="field" rows="2" maxlength="320" data-cue-text aria-label="Caption ${index + 1} text"></textarea>
+      </div>`).join('');
+    for (const [index, field] of [...$$('[data-cue-text]')].entries()) {
+      const cue = result.cues[index];
+      field.defaultValue = cue.edit_text ?? cue.text;
+      if (cue.edit_text !== undefined) field.title = 'This correction covers a source caption that is trimmed by a cut.';
+      field.value = field.defaultValue;
+    }
+    $('#cue-list').scrollTop = scroll;
+    highlightCue(playheadTime());
+  } catch (error) {
+    if (request !== cueRequest) return;
+    setText($('#cue-status'), error.message);
+    $('#generate-cues').hidden = false;
+  }
+}
+
+$('#generate-cues').addEventListener('click', () => refreshCues(true));
+function editCue(event) {
+  if (!event.target.matches('[data-cue-text]')) return;
+  const field = event.target;
+  const row = field.closest('[data-cue]');
+  const cue = visibleCues[Number(row.dataset.cue)];
+  const moment = activeMoment();
+  if (!moment || !cue) return;
+  const text = field.value.split(/\r?\n/).map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean).join('\n');
+  const before = captionBefore ??= draftSnapshot();
+  const originalEdits = before.moments[state.activeClip].caption_edits;
+  const edited = text !== field.defaultValue || Object.hasOwn(originalEdits || {}, cue.id);
+  const previous = moment.caption_edits?.[cue.id];
+  if (edited) {
+    moment.caption_edits ??= {};
+    moment.caption_edits[cue.id] = text;
+  } else if (previous !== undefined) {
+    delete moment.caption_edits[cue.id];
+    if (!originalEdits && !Object.keys(moment.caption_edits).length) delete moment.caption_edits;
+  }
+  row.querySelector('[data-cue-reset]').hidden = !edited;
+  if (event.type === 'input') {
+    if (previous !== moment.caption_edits?.[cue.id]) queueSave();
+    return;
+  }
+  captionBefore = null;
+  field.value = field.defaultValue = text;
+  if (commitEdit(before)) {
+    if (cue.edit_text !== undefined) refreshCues();
+    if (setting('captions').checked) refreshPreview();
+  }
+}
+for (const event of ['input', 'change']) $('#cue-list').addEventListener(event, editCue);
+$('#cue-list').addEventListener('click', event => {
+  const row = event.target.closest('[data-cue]');
+  const cue = row && visibleCues[Number(row.dataset.cue)];
+  const moment = activeMoment();
+  if (!cue || !moment) return;
+  if (event.target.closest('[data-cue-seek]')) {
+    if (state.previewMode === 'export') seekOutput(cue.start);
+    else seekTo(sourceAt(cue.start, clipParts(moment)));
+  }
+  if (!event.target.closest('[data-cue-reset]')) return;
+  const before = draftSnapshot();
+  delete moment.caption_edits[cue.id];
+  if (commitEdit(before) && setting('captions').checked) refreshPreview();
+  refreshCues();
+});
+
+// Monitor, playhead and source track.
+const canSeek = () => Boolean(state.analysis && video.readyState >= 1 && !video.error);
+const transportVideo = () => state.previewMode === 'export' ? exportVideo : video;
+let preview = null;
+let previewOffset = 0;
+let previewAutoplay = false;
+let previewError = '';
+let previewRevision = 0;
+let previewTimer;
+let previewQueued = false;
+let previewPending = false;
+let frameWindow = null;
+let frameSteps = Promise.resolve();
+let seekRevision = 0;
+const previewReady = () => Boolean(preview && exportVideo.readyState >= 1 && !exportVideo.error);
+
+function clearPreview() {
+  previewRevision++;
+  previewQueued = false;
+  previewAutoplay = false;
+  clearTimeout(previewTimer);
+  preview = null;
+  previewError = '';
+  exportVideo.pause();
+  if (exportVideo.hasAttribute('src')) {
+    exportVideo.removeAttribute('src');
+    exportVideo.load();
+  }
+}
+
+function setPreviewMode(mode, autoplay = false) {
+  const moment = activeMoment();
+  if (mode === state.previewMode || (mode === 'export' && !moment)) return;
+  const time = playheadTime();
+  seekRevision++;
+  transportVideo().pause();
+  state.stopAt = null;
+  state.previewMode = mode;
+  if (mode === 'export') refreshPreview(autoplay ? clipParts(moment)[0].start : time, autoplay);
+  else {
+    clearPreview();
+    state.sourceTime = clamp(time, 0, duration());
+    if (canSeek()) video.currentTime = state.sourceTime;
+    renderMedia();
+    updateTransport();
+  }
+}
+
+function refreshPreview(time = playheadTime(), autoplay = false) {
+  if (state.previewMode !== 'export') return;
+  const moment = activeMoment();
+  if (!moment) return setPreviewMode('source');
+  clearPreview();
+  const parts = clipParts(moment);
+  const offset = outputAt(time, parts) ?? 0;
+  previewOffset = clamp(offset, 0, Math.max(0, totalPartsTime(parts) - 1 / 30));
+  previewAutoplay = autoplay;
+  previewQueued = true;
+  previewTimer = setTimeout(requestPreview, 250);
+  renderMedia();
+  updateTransport();
+}
+
+async function requestPreview() {
+  if (!previewQueued || previewPending || !activeMoment()) return;
+  const revision = previewRevision;
+  previewQueued = false;
+  previewPending = true;
+  try {
+    const result = await api('/api/preview', {scan_id: state.scanId, clip: clipPayload(activeMoment()), settings: settings()});
+    if (revision !== previewRevision) return;
+    preview = result;
+    $('#output-frame').dataset.wide = !result.vertical;
+    exportVideo.muted = video.muted;
+    exportVideo.src = media(result.url);
+    if (setting('captions').checked && !$('#generate-cues').hidden) refreshCues();
+  } catch (error) {
+    if (revision === previewRevision) previewError = error.message;
+  } finally {
+    previewPending = false;
+    if (revision === previewRevision) {
+      renderMedia();
+      updateTransport();
+    }
+    if (previewQueued) requestPreview();
+  }
+}
+
+for (const button of $$('[data-preview]')) button.addEventListener('click', () => setPreviewMode(button.dataset.preview));
+$('#retry-preview').addEventListener('click', () => refreshPreview());
+$('#safe-toggle').addEventListener('click', event => {
+  const button = event.currentTarget;
+  const show = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(show));
+  $('#safe-area').hidden = !show;
+});
+
+function playheadTime() {
+  if (state.previewMode === 'export') {
+    if (previewReady()) return sourceAt(exportVideo.currentTime, preview.ranges);
+    return sourceAt(previewOffset, clipParts(activeMoment()));
+  }
+  return canSeek() ? video.currentTime : state.sourceTime;
+}
+
+function updatePosition() {
+  const time = playheadTime();
+  let shown = time;
+  if (state.previewMode === 'export') {
+    shown = previewReady() ? Math.min(exportVideo.currentTime, totalPartsTime(preview.ranges)) : previewOffset;
+  }
+  setText($('#current-time'), preciseTime(shown));
+  $('#scrub').value = time;
+  $('#scrub').setAttribute('aria-valuetext', `${preciseTime(time)} of ${timecode(duration())}`);
+  const percent = duration() ? clamp(time / duration() * 100, 0, 100) : 0;
+  $('#tracks').style.setProperty('--play-position', `${percent}%`);
+  highlightCue(time);
+  updatePartActions();
+}
+
+function updateTransport() {
+  const output = state.previewMode === 'export';
+  const ready = output ? previewReady() : canSeek();
+  const player = transportVideo();
+  for (const control of $$('.transport button')) control.disabled = !ready;
+  for (const button of $$('[data-preview]')) button.setAttribute('aria-pressed', String(button.dataset.preview === state.previewMode));
+  $('[data-preview="export"]').disabled = !activeMoment();
+  $('#safe-toggle').hidden = !output;
+  $('#fullscreen').disabled = !ready || !document.fullscreenEnabled;
+  $('#mute-toggle').disabled = !ready || !state.analysis?.info.has_audio;
+  $('#preview-clip').disabled = !activeMoment() || (output && !ready);
+  $('#playhead').hidden = !state.analysis;
+  $('#scrub').disabled = !state.analysis;
+  for (const button of $$('[data-set-edge]')) button.disabled = !activePart();
+  setIconButton($('#play-toggle'), player.paused ? 'play' : 'pause', player.paused ? 'Play' : 'Pause');
+  setIconButton($('#mute-toggle'), video.muted ? 'mute' : 'volume', video.muted ? 'Unmute' : 'Mute');
+  setIconButton($('#fullscreen'), 'full', document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen');
+  const moment = activeMoment();
+  setText($('#total-time'), output && moment ? preciseTime(totalPartsTime(clipParts(moment))) : timecode(duration()));
+  updatePosition();
+}
+
+function seekOutput(offset, frameStep = false) {
+  if (!frameStep) seekRevision++;
+  const parts = preview?.ranges || clipParts(activeMoment());
+  previewOffset = clamp(offset, 0, totalPartsTime(parts));
+  if (previewReady()) exportVideo.currentTime = clamp(previewOffset, 0, exportVideo.duration);
+  updatePosition();
+}
+
+function seekTo(time, frameStep = false) {
+  if (!frameStep) seekRevision++;
+  time = clamp(time, 0, duration());
+  state.stopAt = null;
+  if (state.previewMode === 'export') {
+    const offset = outputAt(time, preview?.ranges || clipParts(activeMoment()));
+    if (offset !== null) return seekOutput(offset, true);
+    setPreviewMode('source');
+  }
+  state.sourceTime = time;
+  if (canSeek()) video.currentTime = time;
+  updatePosition();
+}
+
+function stepFrame(direction) {
+  const revision = seekRevision;
+  const scanId = state.scanId;
+  // Queue repeated arrow presses so each advances exactly one displayed frame.
+  frameSteps = frameSteps.then(async () => {
+    if (revision !== seekRevision || scanId !== state.scanId) return;
+    if (state.previewMode === 'export' && previewReady()) {
+      exportVideo.pause();
+      const frame = Math.floor(exportVideo.currentTime * 30 + .001);
+      const next = frame + direction;
+      const last = Math.max(0, Math.ceil((exportVideo.duration - .001) * 30) - 1);
+      return seekOutput(clamp(next, 0, last) / 30, true);
+    }
+    if (!canSeek() || state.previewMode !== 'source') return;
+    video.pause();
+    const at = video.currentTime;
+    let window = frameWindow;
+    if (!window || window.from > at || window.to <= at) {
+      try {
+        window = await api(`/api/frames?scan=${encodeURIComponent(scanId)}&at=${at}`);
+      } catch {
+        window = null;
+      }
+    }
+    if (revision !== seekRevision || scanId !== state.scanId) return;
+    frameWindow = window;
+    const frames = window?.frames;
+    const current = frames?.findLastIndex(time => time <= at + .00025) ?? -1;
+    const next = frames?.length ? frames[current + direction] : at + direction / (state.analysis.info.fps || 30);
+    if (next !== undefined) seekTo(next, true);
+  });
+}
+
+function play() {
+  const player = transportVideo();
+  if (player === exportVideo && !previewReady()) return;
+  if (player === video && !canSeek()) return;
+  seekRevision++;
+  if (player.ended) player.currentTime = 0;
+  player.play().catch(error => {
+    if (error.name !== 'AbortError') addLog(['✗ Could not play this video: ' + error.message]);
+  });
+}
+
+$('#preview-clip').addEventListener('click', () => {
+  const moment = activeMoment();
+  const [first, second] = clipParts(moment);
+  const follow = setting('vertical').checked && $('#layout input:checked').value === 'follow';
+  if (state.previewMode === 'source' && (second || follow || !canSeek())) {
+    setPreviewMode('export', true);
+  } else {
+    if (state.previewMode === 'export') seekOutput(0);
+    else {
+      seekTo(first.start);
+      state.stopAt = first.end;
+    }
+    play();
+  }
+  if (matchMedia('(max-width: 1000px)').matches) $('#monitor').scrollIntoView({block: 'start'});
+});
+$('#play-toggle').addEventListener('click', () => transportVideo().paused ? play() : transportVideo().pause());
+$('#skip-back').addEventListener('click', () => skipTime(-5));
+$('#skip-forward').addEventListener('click', () => skipTime(5));
+$('#prev-frame').addEventListener('click', () => stepFrame(-1));
+$('#next-frame').addEventListener('click', () => stepFrame(1));
+$('#mute-toggle').addEventListener('click', () => { exportVideo.muted = video.muted = !video.muted; });
+
+function skipTime(seconds) {
+  if (state.previewMode === 'export') seekOutput(exportVideo.currentTime + seconds);
+  else seekTo(playheadTime() + seconds);
+}
+
+document.addEventListener('keydown', event => {
+  if (document.querySelector('dialog[open]')) return;
+  const field = event.target.closest('input, textarea, select, [contenteditable]');
+  const key = event.key.toLowerCase();
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (key === 's' && state.project) {
+      event.preventDefault();
+      field?.blur();
+      saveDraft();
+    } else if (!field && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      if (key === 'y' || event.shiftKey) restoreDraft(redoStack, undoStack);
+      else restoreDraft(undoStack, redoStack);
+    }
+    return;
+  }
+  if (field || event.altKey || !state.analysis) return;
+  if (key === 'arrowleft' || key === 'arrowright') {
+    event.preventDefault();
+    stepFrame(key === 'arrowleft' ? -1 : 1);
+  } else if (key === 'i' || key === 'o') {
+    event.preventDefault();
+    setEdgeAtPlayhead(key === 'i' ? 'start' : 'end');
+  } else if (key === ' ' && !event.target.closest('button, a, summary')) {
+    event.preventDefault();
+    if (transportVideo().paused) play();
+    else transportVideo().pause();
+  }
+});
+$('#fullscreen').addEventListener('click', async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('#monitor').requestFullscreen();
+  } catch (error) {
+    addLog(['✗ Fullscreen unavailable: ' + error.message]);
+  }
+});
+document.addEventListener('fullscreenchange', updateTransport);
+$('#scrub').addEventListener('input', event => seekTo(event.target.valueAsNumber));
+for (const track of [$('#film-track'), $('#audio-track')]) {
+  track.addEventListener('click', event => {
+    const bounds = track.getBoundingClientRect();
+    seekTo((event.clientX - bounds.left) / bounds.width * duration());
+  });
+}
+video.addEventListener('timeupdate', () => {
+  if (state.stopAt !== null && video.currentTime >= state.stopAt) {
+    video.pause();
+    seekTo(state.stopAt);
+  }
+  updatePosition();
+});
+video.addEventListener('loadedmetadata', () => {
+  if (state.analysis && state.previewMode === 'source') video.currentTime = state.sourceTime;
+  renderMedia();
+  updateTransport();
+});
+video.addEventListener('error', () => {
+  renderMedia();
+  updateTransport();
+});
+exportVideo.addEventListener('loadedmetadata', () => {
+  if (!preview) return;
+  exportVideo.currentTime = clamp(previewOffset, 0, exportVideo.duration);
+  if (previewAutoplay) {
+    previewAutoplay = false;
+    play();
+  }
+  renderMedia();
+  updateTransport();
+});
+exportVideo.addEventListener('error', () => {
+  if (!preview) return;
+  previewError = 'The rendered preview could not be loaded.';
+  renderMedia();
+  updateTransport();
+});
+for (const player of [video, exportVideo]) {
+  for (const event of ['play', 'pause', 'ended', 'volumechange']) player.addEventListener(event, updateTransport);
+  player.addEventListener('play', () => { for (const clip of $$('#res video')) clip.pause(); });
+  player.addEventListener('seeked', updatePosition);
+}
+exportVideo.addEventListener('timeupdate', updatePosition);
+
+const frameCanvas = document.createElement('canvas');
+let stopFilmstrip = null;
+
+function still(source, size) {
+  const scale = size / Math.max(source.videoWidth, source.videoHeight);
+  frameCanvas.width = Math.max(1, Math.round(source.videoWidth * scale));
+  frameCanvas.height = Math.max(1, Math.round(source.videoHeight * scale));
+  frameCanvas.getContext('2d').drawImage(source, 0, 0, frameCanvas.width, frameCanvas.height);
+  return frameCanvas.toDataURL('image/jpeg', .78);
+}
+
+video.addEventListener('loadeddata', () => {
+  if (!state.analysis || !video.videoWidth) return;
+  $('#asset-image').src = still(video, 300);
+  $('#asset-image').hidden = false;
+  loadFilmstrip(video.currentSrc);
+});
+
+function loadFilmstrip(url) {
+  if (stopFilmstrip) stopFilmstrip();
+  const sampler = document.createElement('video');
+  const frames = Array.from({length: 8}, () => document.createElement('img'));
+  frames.forEach(frame => { frame.alt = ''; });
+  $('#filmstrip').replaceChildren(...frames);
+  let index = 0;
+  function stop() {
+    clearTimeout(timeout);
+    sampler.removeEventListener('loadedmetadata', next);
+    sampler.removeEventListener('seeked', capture);
+    sampler.removeEventListener('error', stop);
+    sampler.removeAttribute('src');
+    sampler.load();
+    stopFilmstrip = null;
+  }
+  function next() {
+    if (!Number.isFinite(sampler.duration) || index >= frames.length) stop();
+    else sampler.currentTime = (index + .5) / frames.length * sampler.duration;
+  }
+  function capture() {
+    if (!sampler.videoWidth) return stop();
+    frames[index++].src = still(sampler, 144);
+    next();
+  }
+  const timeout = setTimeout(stop, 12000);
+  stopFilmstrip = stop;
+  sampler.addEventListener('loadedmetadata', next);
+  sampler.addEventListener('seeked', capture);
+  sampler.addEventListener('error', stop);
+  sampler.preload = 'auto';
+  sampler.muted = true;
+  sampler.src = url;
+}
+
+function renderTimeline() {
+  const length = duration();
+  const hasClips = Boolean(moments().length);
+  const track = $('#clip-track');
+  setText($('#timeline-hint'), hasClips ? 'Drag the selected part’s edges to trim' : length ? 'Scrub the ruler to preview' : 'Scan a video to fill the timeline');
+  $('#snap-label').hidden = !hasClips;
+  $('#ticks').innerHTML = Array.from({length: 7}, (_, index) => `<span class="tick">${length || index === 0 ? timecode(length * index / 6) : '·'}</span>`).join('');
+  $('#scrub').max = length;
+  track.classList.toggle('has-clips', hasClips);
+  track.querySelectorAll('.track-clip').forEach(block => block.remove());
+  $('#empty-track').hidden = hasClips;
+  track.insertAdjacentHTML('beforeend', moments().flatMap((moment, index) => {
+    const parts = clipParts(moment);
+    return parts.map((_, part) => `<button type="button" class="track-clip" data-clip="${index}" data-part="${part}">
+      ${clipNumber(index)}${parts.length > 1 ? '.' + (part + 1) : ''}</button>`);
+  }).join(''));
+  $('#film-track').classList.toggle('has-source', Boolean(length));
+  $('#audio-track').classList.toggle('has-source', Boolean(length));
+  $('#empty-film').hidden = Boolean(length);
+  $('#film-label').hidden = !length;
+  setText($('#film-label'), state.analysis?.name || '');
+  drawAudio();
+}
+
+const canvas = $('#tl');
+const audioContext = canvas.getContext('2d');
+
+function drawAudio() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const dpr = devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  const analysis = state.analysis;
+  if (!analysis || !width || !height) return;
+  const css = getComputedStyle(canvas);
+  const xAt = time => time / analysis.duration * width;
+  const baseline = height - 5;
+  audioContext.scale(dpr, dpr);
+  audioContext.beginPath();
+  audioContext.moveTo(0, baseline);
+  analysis.series.forEach((value, index) => audioContext.lineTo(xAt(index * analysis.step), baseline - value * (height - 8)));
+  audioContext.lineTo(width, baseline);
+  audioContext.strokeStyle = css.getPropertyValue('--wave');
+  audioContext.stroke();
+  audioContext.closePath();
+  audioContext.fillStyle = css.getPropertyValue('--wave');
+  audioContext.globalAlpha = .18;
+  audioContext.fill();
+  audioContext.globalAlpha = 1;
+  audioContext.beginPath();
+  for (const cut of analysis.scenes) {
+    const x = xAt(cut);
+    audioContext.moveTo(x, height - 7);
+    audioContext.lineTo(x, height);
+  }
+  audioContext.strokeStyle = css.getPropertyValue('--cut');
+  audioContext.stroke();
+}
+new ResizeObserver(drawAudio).observe($('#audio-track'));
+
+// Export and review completed files.
+function updateExport() {
+  const count = moments().filter(moment => moment.selected).length;
+  setText($('#selection-count'), `${count} selected`);
+  setText($('#export-label'), count ? `Export ${count} clip${count === 1 ? '' : 's'}` : 'Export');
+  $('#export').disabled = !count || busy() || pickingFile;
+}
+
+function openErrorPanel() {
+  if ($('#panel-activity').hidden) openPanel('activity');
+}
+
+$('#export').addEventListener('click', async () => {
+  if (busy() || pickingFile) return;
+  state.pending = true;
+  state.revision++;
+  updateStatus(state.status);
+  try {
+    await api('/api/export', {settings: settings(), moments: moments().map(clipPayload), scan_id: state.scanId,
+      metadata_api_key: providerKeys[publishingProvider()]?.trim() || ''});
+    clearResults();
+    updateStatus('exporting');
+    updateProgress(0);
+    openPanel('activity');
+  } catch (error) {
+    addLog(['✗ ' + error.message]);
+    openErrorPanel();
+  } finally {
+    state.pending = false;
+    updateStatus(state.status);
+  }
+});
+
+function clearResults() {
+  state.results = null;
+  $('#res').replaceChildren();
+  $('#outpath').hidden = true;
+  setText($('#result-count'), '0');
+  setText($('#exports-message'), 'Export selected highlights to preview and download your clips here.');
+  $('#exports-message').hidden = false;
+}
+
+const publishingFields = {youtube_title: 'YouTube title', youtube_description: 'YouTube description',
+  social_caption: 'social caption'};
+
+function showResults(job) {
+  state.results = job.results;
+  $('#res').innerHTML = job.results.map((result, index) => {
+    const url = media('/media/clip/' + encodeURIComponent(result.file));
+    const poster = result.thumb ? `poster="${media('/media/clip/' + encodeURIComponent(result.thumb))}"` : '';
+    const subtitles = result.srt_file ? `<a class="button" href="${media('/media/clip/' + encodeURIComponent(result.srt_file))}" download="${escapeHtml(result.srt_file)}">Download SRT</a>` : '';
+    const copyFile = result.caption_file ? `<a class="button" href="${media('/media/clip/' + encodeURIComponent(result.caption_file))}" download="${escapeHtml(result.caption_file)}">Download text</a>` : '';
+    const publishing = Object.entries(publishingFields).filter(([field]) => result[field]).map(([field, label]) => `
+      <div class="publishing-field"><strong>${label[0].toUpperCase() + label.slice(1)}</strong>
+        <p>${escapeHtml(result[field])}</p><button type="button" data-copy="${index}" data-field="${field}">Copy ${label}</button></div>`).join('');
+    const copyStatus = result.metadata_provider === 'Local' ? 'Local template' : `Generated with ${result.metadata_provider}`;
+    return `<article class="result">
+      <video controls playsinline preload="none" src="${url}" ${poster} aria-label="${escapeHtml(result.title)}"></video>
+      <h3>${escapeHtml(result.title)}</h3>
+      <p class="note">${result.hype} score · ${escapeHtml(result.category || 'Highlight')}</p>
+      <div class="result-actions"><a class="button" href="${url}" download="${escapeHtml(result.file)}">Download</a>${subtitles}${copyFile}</div>
+      <details class="disclosure inspector-section"${index === 0 ? ' open' : ''}><summary>Publishing copy</summary>
+        <div class="disclosure-body"><p class="note">${escapeHtml(copyStatus)}${result.metadata_note ? ` · ${escapeHtml(result.metadata_note)}` : ''}</p>${publishing}</div>
+      </details>
+    </article>`;
+  }).join('');
+  setText($('#result-count'), String(job.results.length));
+  setText($('#exports-message'), 'No clips were exported. See Activity for details.');
+  $('#exports-message').hidden = Boolean(job.results.length);
+  setText($('#outpath'), job.out_dir || '');
+  $('#outpath').hidden = !job.out_dir;
+  if (job.results.length) $('#publishing-settings').open = false;
+  openPanel('exports', true);
+}
+
+$('#res').addEventListener('play', event => {
+  video.pause();
+  exportVideo.pause();
+  for (const result of $$('#res video')) if (result !== event.target) result.pause();
+}, true);
+$('#res').addEventListener('click', async event => {
+  const button = event.target.closest('[data-copy]');
+  if (!button) return;
+  const label = `Copy ${publishingFields[button.dataset.field]}`;
+  try {
+    await navigator.clipboard.writeText(state.results[Number(button.dataset.copy)][button.dataset.field]);
+    button.textContent = 'Copied';
+  } catch {
+    button.textContent = 'Could not copy';
+  }
+  setTimeout(() => { button.textContent = label; }, 1800);
+});
+
+applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+updateSettingsControls();
+renderTimeline();
+updateTransport();
+addLog(['Local Video Clipper is ready. Choose a video file or YouTube link.']);
+updateStatus('idle');
+poll();
+</script>
+</body>
+</html>

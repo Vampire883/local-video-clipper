@@ -1,0 +1,14 @@
+# Local Video Clipper — optional extras (the signal-only local workflow needs only Python and FFmpeg)
+#
+# Speech-aware scans, prompt discovery, animated captions and .srt files:
+faster-whisper
+# openai-whisper        # alternative speech backend (needs PyTorch)
+#
+# YouTube video links (Node.js or Deno is also recommended):
+yt-dlp[default]
+#
+# Auto frame and Follow speaker (local face detection in vertical exports):
+opencv-python-headless
+#
+# Optional — AI-written hook titles (--llm-model llama3.2):
+#   install Ollama from https://ollama.com, then:  ollama pull llama3.2

@@ -1,0 +1,8 @@
+{
+  "name": "Local Video Clipper",
+  "description": "Auto-clipper for interviews, podcasts, tutorials, and gameplay videos with highlight detection, vertical 9:16 framing, and animated captions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -176,14 +176,23 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   container-type: size;
 }
 .stage video { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.library.is-dragover { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent-line); }
+.upload-drop {
+  display: grid; place-items: center; gap: 6px; padding: 18px 12px; text-align: center;
+  border: 1.5px dashed var(--field-line); border-radius: 8px; background: var(--screen); cursor: pointer;
+}
+.upload-drop:hover, .upload-drop.is-dragover { border-color: var(--accent); background: var(--accent-soft); }
+.upload-drop .icon { width: 24px; height: 24px; color: var(--accent); }
 .output-frame {
   --aspect: .5625; position: relative; width: min(100cqw, calc(100cqh * var(--aspect)));
   aspect-ratio: var(--aspect); overflow: hidden; background: #08080d; box-shadow: 0 0 0 1px #ffffff25, 0 6px 24px #0005;
 }
-.output-frame[data-wide="true"] { --aspect: 1.777778; }
+.output-frame[data-aspect="4:5"] { --aspect: .8; }
+.output-frame[data-aspect="1:1"] { --aspect: 1; }
+.output-frame[data-aspect="16:9"], .output-frame[data-wide="true"] { --aspect: 1.777778; }
 .output-frame video { position: absolute; inset: 0; }
 .safe-area { position: absolute; inset: 10% 17% 24% 8%; border: 1px dashed #fff; box-shadow: 0 0 0 200vmax #08080d50; pointer-events: none; }
-.output-frame[data-wide="true"] .safe-area { inset: 8%; }
+.output-frame[data-aspect="16:9"] .safe-area, .output-frame[data-wide="true"] .safe-area { inset: 8%; }
 .safe-area span { position: absolute; bottom: calc(100% + 2px); left: 0; padding: 2px 4px; color: #fff; background: #121219d9; font-size: 9px; }
 #safe-toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .empty-monitor {
@@ -367,7 +376,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 .project-list button { justify-content: space-between; text-align: left; }
 .project-list .note { flex: none; }
 .ranking-dialog { width: min(1050px, calc(100% - 24px)); }
-.ranking-columns { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; align-items: start; }
+.ranking-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 9px; align-items: start; }
 .ranking-column { display: grid; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--screen); }
 .rank-picks { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
 .rank-picks li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -480,13 +489,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
   <aside class="panel library" aria-labelledby="media-heading">
     <div class="panel-head"><h2 id="media-heading"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Your media</h2><span class="pill" id="media-count" aria-label="Media count">0</span></div>
     <div class="library-body">
+      <input type="file" id="upload-input" accept=".mp4,.mkv,.mov,.avi,.webm,.m4v,.ts" hidden>
       <div class="import-control">
-        <button type="button" class="primary" id="import-media" data-open-source="file"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Import media</button>
+        <button type="button" class="primary" id="import-media" data-open-source="upload"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Upload video</button>
         <details class="import-options" id="import-options">
           <summary class="primary" aria-label="Import source options"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <div class="import-menu">
-            <button type="button" class="quiet" data-open-source="file"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Choose a file</button>
-            <button type="button" class="quiet" data-open-source="path">Paste a file path</button>
+            <button type="button" class="quiet" data-open-source="upload"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>Upload from device</button>
+            <button type="button" class="quiet" data-open-source="file"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>Browse server files</button>
             <button type="button" class="quiet" data-open-source="youtube"><svg class="icon" aria-hidden="true"><use href="#i-youtube"/></svg>YouTube link</button>
           </div>
         </details>
@@ -497,8 +507,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
       </div>
       <div class="empty-library" id="empty-library">
         <div class="asset-art"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg></div>
-        <p class="note">Add a video from your computer or</p>
-        <button type="button" class="text-button" data-open-source="youtube">paste a YouTube link</button>
+        <p class="note">Drop a video file here, upload from your device, or</p>
+        <button type="button" class="text-button" data-open-source="file">browse server files</button>
       </div>
       <article class="asset" id="asset" hidden>
         <div class="asset-art"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg><img id="asset-image" alt="" hidden><span class="asset-time mono" id="asset-duration" hidden></span></div>
@@ -604,6 +614,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
           <div class="section-title"><h3 id="clip-heading"></h3><span class="pill mono" id="clip-score"></span></div>
           <p class="note" id="clip-meta"></p>
           <label class="field">Clip title<input type="text" id="clip-title" maxlength="180"></label>
+          <div class="part-actions">
+            <button type="button" id="ai-titles-btn"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg>AI hook title</button>
+          </div>
+          <p class="note" id="ai-title-status" hidden></p>
           <h3>Clip parts</h3>
           <div class="part-list" id="clip-parts" aria-label="Parts in playback order"></div>
           <div class="two-fields">
@@ -617,7 +631,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
           <div class="part-actions">
             <button type="button" id="split-part" title="Split the selected part at the playhead">Split here</button>
             <button type="button" id="add-part" title="Add a part at the playhead, outside the existing parts">Add part here</button>
+            <button type="button" id="trim-silences" title="Remove pauses longer than 0.6s">Trim silences</button>
           </div>
+          <p class="note" id="silence-status" hidden></p>
           <div class="part-actions" id="part-order" hidden>
             <button type="button" data-part-move="-1">Move earlier</button>
             <button type="button" data-part-move="1">Move later</button>
@@ -642,24 +658,26 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
               <label class="field">Lead-in (s)<input type="number" data-k="lead_in" value="5" min="0" max="15"></label>
               <div class="switch-list">
                 <label class="switch">Speech-aware scan<input type="checkbox" data-k="speech_analysis" aria-describedby="speech-note" checked></label>
-                <p class="note" id="speech-note">Favor dialogue and phrase boundaries with local Whisper. Turn off for a quicker scan using audio levels and scene cuts.</p>
+                <p class="note" id="speech-note">Uses free-tier cloud speech-to-text (Groq Whisper or Gemini) when configured in Settings &gt; Secrets. Turn off for a fast audio-level and scene-cut scan.</p>
                 <label class="switch">Adaptive length<input type="checkbox" data-k="adaptive"></label>
                 <label class="switch">Avoid repeat ideas<input type="checkbox" data-k="distinct_ideas" checked></label>
                 <label class="switch">Favor complete thoughts<input type="checkbox" data-k="prefer_context" checked></label>
               </div>
-              <label class="field">Whisper model<select data-k="whisper_model"><option>tiny</option><option>base</option><option>small</option></select></label>
+              <input type="hidden" data-k="whisper_model" value="cloud-v1">
               <label class="field">Highlight ranking
                 <select data-k="ranking_provider">
-                  <option value="local">Local</option>
-                  <option value="gemini" data-key="GEMINI_API_KEY">Gemini (free tier)</option>
+                  <option value="local">Local signals only</option>
+                  <option value="gemini" data-key="GEMINI_API_KEY">Gemini (Free Tier · Multimodal)</option>
+                  <option value="groq" data-key="GROQ_API_KEY">Groq (Free Tier · Llama 3.3)</option>
                   <option value="openrouter" data-key="OPENROUTER_API_KEY">OpenRouter Free</option>
+                  <option value="mistral" data-key="MISTRAL_API_KEY">Mistral (Free Tier)</option>
+                  <option value="cerebras" data-key="CEREBRAS_API_KEY">Cerebras (Free Tier · Llama 3.3)</option>
                 </select>
               </label>
               <div class="switch-list" id="cloud-ranking" hidden>
-                <label class="field">API key<input type="password" id="ranking-key" placeholder="Paste API key" autocomplete="off" spellcheck="false" aria-describedby="ranking-key-hint"></label>
                 <p class="note" id="ranking-key-hint"></p>
-                <label class="field">Model (optional)<input type="text" data-k="ranking_model" placeholder="Provider default" autocomplete="off" spellcheck="false"></label>
-                <p class="note">Sends transcript excerpts and scan signals on each scan. Turn on Speech-aware scan for dialogue.</p>
+                <label class="field">Free-tier model<select data-k="ranking_model"><option value="">Provider free-tier default</option></select></label>
+                <p class="note">Only free-tier models are enabled. Gemini also inspects video keyframes when ranking.</p>
               </div>
               <button type="button" id="rescan" hidden>Scan again</button>
             </div>
@@ -677,7 +695,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
         <div class="inspector-section" id="caption-editor">
           <div class="section-title"><h3>Edit timed captions</h3><span class="pill" id="cue-clip" hidden></span></div>
           <p class="note" id="cue-status" role="status">Select a clip to edit its captions.</p>
-          <button type="button" id="generate-cues" hidden>Generate captions</button>
+          <button type="button" id="generate-cues" hidden>Transcribe &amp; generate captions</button>
+          <div class="path-row" id="translate-row" hidden>
+            <select id="translate-lang" aria-label="Target language">
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="German">German</option>
+              <option value="Portuguese">Portuguese</option>
+              <option value="Italian">Italian</option>
+              <option value="Japanese">Japanese</option>
+              <option value="Korean">Korean</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Arabic">Arabic</option>
+              <option value="Chinese (Simplified)">Chinese (Simplified)</option>
+            </select>
+            <button type="button" id="translate-cues">Translate</button>
+          </div>
           <div class="cue-list" id="cue-list" aria-label="Timed caption cues"></div>
         </div>
         <div class="inspector-section">
@@ -694,9 +727,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
     <section id="panel-format" hidden>
       <div class="panel-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-format"/></svg>Format</h2></div>
       <div class="inspector-body">
-        <div class="intro"><h3>Export layout</h3><p class="note">Choose how the source fits inside each clip.</p></div>
-        <label class="switch">Vertical 9:16<input type="checkbox" data-k="vertical" checked></label>
-        <div class="segment" id="layout" role="group" aria-label="Vertical layout">
+        <div class="intro"><h3>Export layout</h3><p class="note">Choose the output frame and how the source fits inside each clip.</p></div>
+        <label class="field">Aspect ratio
+          <select data-k="aspect">
+            <option value="9:16">9:16 · Vertical (Shorts / Reels)</option>
+            <option value="4:5">4:5 · Portrait Feed</option>
+            <option value="1:1">1:1 · Square</option>
+            <option value="16:9">16:9 · Landscape (Widescreen)</option>
+          </select>
+        </label>
+        <div class="segment" id="layout" role="group" aria-label="Framing layout">
           <label><input type="radio" name="layout" data-k="layout" value="blur" checked>Blur fill</label>
           <label><input type="radio" name="layout" data-k="layout" value="auto">Auto frame</label>
           <label><input type="radio" name="layout" data-k="layout" value="crop">Crop</label>
@@ -709,6 +749,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
           <h3>Finishing</h3>
           <label class="switch">Hook title<input type="checkbox" data-k="titles" checked></label>
           <label class="switch">Normalize audio<input type="checkbox" data-k="loudnorm" checked></label>
+          <label class="switch">Reduce background noise<input type="checkbox" data-k="denoise"></label>
           <label class="switch">Fades<input type="checkbox" data-k="fades" checked></label>
           <label class="switch">On-video progress bar<input type="checkbox" data-k="progress_bar" checked></label>
         </div>
@@ -720,7 +761,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
             <label class="field">Topic / game (optional)<input type="text" data-k="game"></label>
             <label class="field">Location (optional)<input type="text" data-k="city"></label>
             <label class="field">Watermark<input type="text" data-k="watermark" placeholder="@yourhandle"></label>
-            <label class="field">AI titles (Ollama model)<input type="text" data-k="llm_model" placeholder="llama3.2"></label>
             <label class="field">Encoder<select data-k="encoder"><option>auto</option><option>cpu</option><option>nvenc</option><option>videotoolbox</option><option>qsv</option></select></label>
             <label class="field">Parallel jobs<input type="number" data-k="jobs" value="2" min="1" max="8"></label>
           </div>
@@ -748,19 +788,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
             <label class="field">Publishing provider
               <select data-k="metadata_provider">
                 <option value="ranking">Follow scan settings</option>
-                <option value="gemini">Gemini (free tier)</option>
+                <option value="gemini">Gemini (Free Tier)</option>
+                <option value="groq">Groq (Free Tier)</option>
                 <option value="openrouter">OpenRouter Free</option>
+                <option value="mistral">Mistral (Free Tier)</option>
+                <option value="cerebras">Cerebras (Free Tier)</option>
                 <option value="local">Local template</option>
               </select>
             </label>
             <div class="switch-list" id="cloud-publishing" hidden>
-              <label class="field">API key<input type="password" id="metadata-key" placeholder="Paste API key" autocomplete="off" spellcheck="false" aria-describedby="metadata-key-hint"></label>
               <p class="note" id="metadata-key-hint"></p>
-              <label class="field">Publishing model (optional)<input type="text" data-k="metadata_model" placeholder="Provider default" autocomplete="off" spellcheck="false"></label>
+              <label class="field">Free-tier publishing model<select data-k="metadata_model"><option value="">Provider free-tier default</option></select></label>
             </div>
             <p class="note" id="publishing-note"></p>
           </div>
         </details>
+        <a class="button primary" id="download-zip" href="/api/export/zip" download="local-video-clips.zip" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download all (.zip)</a>
         <p class="note" id="outpath" hidden></p>
         <div class="result-list" id="res"></div>
       </div>
@@ -772,16 +815,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
   <div class="panel-head dialog-head"><h2 id="import-heading">Import media</h2><button type="button" class="quiet icon-button" id="close-import" aria-label="Close import"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <form class="dialog-body" id="source-form">
     <div class="segment" id="source-choice" role="group" aria-label="Source type">
-      <button type="button" data-source="file" aria-pressed="true">Local file</button>
+      <button type="button" data-source="upload" aria-pressed="true">Upload</button>
+      <button type="button" data-source="file" aria-pressed="false">Server file</button>
       <button type="button" data-source="youtube" aria-pressed="false">YouTube link</button>
     </div>
-    <div class="field" id="file-source">
+    <div class="field" id="upload-source">
+      <button type="button" class="upload-drop" id="upload-drop">
+        <svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>
+        <strong>Choose or drop a video file</strong>
+        <span class="note">MP4, MKV, MOV, AVI, WEBM, M4V, TS (up to 500 MB)</span>
+      </button>
+      <progress class="progress" id="upload-progress" max="100" value="0" hidden></progress>
+    </div>
+    <div class="field" id="file-source" hidden>
       <label for="path">Video path</label>
-      <div class="path-row"><input type="text" id="path" placeholder="C:\Videos\my-video.mp4" spellcheck="false"><button type="button" id="browse">Browse</button></div>
-      <button type="button" class="text-button" id="browse-folders">Browse folders in the app</button>
+      <div class="path-row"><input type="text" id="path" placeholder="/path/to/video.mp4" spellcheck="false"><button type="button" id="browse-folders">Browse</button></div>
     </div>
     <label class="field" id="youtube-source" hidden>YouTube video URL<input type="text" inputmode="url" id="youtube" placeholder="https://www.youtube.com/watch?v=…" spellcheck="false" autocomplete="off"></label>
-    <p class="note" id="source-note">Analysis and export run on this computer.</p>
+    <p class="note" id="source-note">Video processing and FFmpeg export run on the server.</p>
     <p class="note error" id="source-error" role="alert" hidden></p>
     <div class="dialog-footer"><button type="submit" class="primary" id="scan"><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span id="scan-label">Scan for highlights</span></button></div>
   </form>
@@ -877,13 +928,24 @@ function setText(element, text) {
   if (element.textContent !== text) element.textContent = text;
 }
 
+async function readJsonSafe(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    if (response.status === 413) return { error: 'Upload request exceeded proxy limit (413).' };
+    return { error: `Server returned an unexpected response (HTTP ${response.status}).` };
+  }
+}
+
 async function api(path, body) {
   const response = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: {'X-Token': token, 'Content-Type': 'application/json'},
     body: body ? JSON.stringify(body) : undefined,
   });
-  const result = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : {};
+  const result = await readJsonSafe(response);
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
 }
@@ -917,6 +979,13 @@ function draftSnapshot() {
 
 function applySettings(values) {
   const fields = {...defaultSettings, ...values};
+  if (fields.ranking_provider && fields.ranking_provider !== 'local') {
+    syncFreeModelSelect(setting('ranking_model'), fields.ranking_provider);
+  }
+  const pubId = fields.metadata_provider === 'ranking' ? fields.ranking_provider : fields.metadata_provider;
+  if (pubId && pubId !== 'local') {
+    syncFreeModelSelect(setting('metadata_model'), pubId);
+  }
   for (const field of $$('[data-k]')) {
     const key = field.dataset.k;
     const value = fields[key];
@@ -1066,7 +1135,27 @@ $('#theme-toggle').addEventListener('click', () => {
 
 const universal = {caption_style: 'pop', caption_color: 'yellow', caption_position: 'bottom', caption_outline: true};
 const setting = key => $(`[data-k="${key}"]`);
-const providerKeys = {};
+let providerStatus = {};
+
+async function loadProviders() {
+  try {
+    const data = await api('/api/providers');
+    providerStatus = data.providers || {};
+    updateRankingSettings();
+    updatePublishingSettings();
+  } catch {
+    // ignore background fetch errors
+  }
+}
+
+function providerHintText(providerId) {
+  if (!providerId || providerId === 'local') return '';
+  const info = providerStatus[providerId];
+  if (!info) return 'Uses server environment secret.';
+  return info.configured
+    ? `✓ ${info.env_var} is configured on the server (default: ${info.default_model}).`
+    : `Needs ${info.env_var} configured in Settings > Secrets (default: ${info.default_model}).`;
+}
 
 function updateCaptionSample(applied = false) {
   const sample = $('#caption-sample');
@@ -1090,7 +1179,8 @@ $('#universal-caption').addEventListener('click', () => {
 });
 
 function updateSettingsControls() {
-  const vertical = setting('vertical').checked;
+  const aspect = setting('aspect').value || '9:16';
+  const vertical = aspect !== '16:9';
   for (const choice of $$('#layout input')) choice.disabled = !vertical;
   const layout = $('#layout input:checked').value;
   $('#crop-focus').hidden = !(vertical && ['crop', 'follow'].includes(layout));
@@ -1106,17 +1196,25 @@ function updateSettingsControls() {
   updatePublishingSettings();
 }
 
+function syncFreeModelSelect(selectEl, providerId, defaultLabel = 'Provider free-tier default') {
+  const current = selectEl.value;
+  const models = providerStatus[providerId]?.free_models || [];
+  const options = [{ value: '', label: defaultLabel }, ...models.map(m => ({ value: m, label: `${m} (free)` }))];
+  selectEl.innerHTML = options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+  selectEl.value = options.some(o => o.value === current) ? current : '';
+}
+
 function updateRankingSettings() {
   const provider = setting('ranking_provider').selectedOptions[0];
   const cloud = provider.value !== 'local';
   $('#cloud-ranking').hidden = !cloud;
-  $('#ranking-key').value = providerKeys[provider.value] || '';
-  setText($('#ranking-key-hint'), cloud ? `Leave blank to use ${provider.dataset.key} from the app's environment.` : '');
+  if (cloud) syncFreeModelSelect(setting('ranking_model'), provider.value);
+  setText($('#ranking-key-hint'), cloud ? providerHintText(provider.value) : '');
   setText($('#source-note'), cloud
-    ? 'The selected AI provider receives transcript excerpts and scan signals. Video processing stays on this computer.'
-    : 'Analysis and export run on this computer.');
-  setText($('#discovery-provider'), cloud ? `${provider.textContent} receives your prompt and transcript excerpts.`
-    : 'Searches the local transcript for names, topics, or quotes.');
+    ? 'The selected free-tier AI provider receives transcript excerpts and scan signals. Video processing stays on the server.'
+    : 'Video processing runs on the server.');
+  setText($('#discovery-provider'), cloud ? `${provider.textContent} searches your prompt against transcript excerpts.`
+    : 'Searches the transcript for names, topics, or quotes.');
 }
 
 function publishingProvider() {
@@ -1125,16 +1223,18 @@ function publishingProvider() {
 }
 
 function updatePublishingSettings() {
-  const provider = [...setting('ranking_provider').options].find(option => option.value === publishingProvider());
-  const variable = provider.dataset.key;
-  $('#cloud-publishing').hidden = !variable;
-  $('#metadata-key').value = providerKeys[provider.value] || '';
-  setting('metadata_model').placeholder = provider.value === setting('ranking_provider').value
-    ? setting('ranking_model').value.trim() || 'Provider default' : 'Provider default';
-  setText($('#metadata-key-hint'), variable ? `Leave blank to use ${variable} from the app's environment.` : '');
-  setText($('#publishing-note'), variable
-    ? `After export, ${provider.textContent} uses the clip transcript and title to write a YouTube title, description, and social caption.`
-    : 'Choose Gemini or OpenRouter Free to write a YouTube title, description, and social caption from each clip.');
+  const providerId = publishingProvider();
+  const provider = [...setting('ranking_provider').options].find(option => option.value === providerId);
+  const cloud = providerId !== 'local';
+  $('#cloud-publishing').hidden = !cloud;
+  if (cloud) {
+    const inherit = providerId === setting('ranking_provider').value && setting('ranking_model').value;
+    syncFreeModelSelect(setting('metadata_model'), providerId, inherit ? `Follow scan (${setting('ranking_model').value})` : 'Provider free-tier default');
+  }
+  setText($('#metadata-key-hint'), cloud ? providerHintText(providerId) : '');
+  setText($('#publishing-note'), cloud
+    ? `After export, ${provider?.textContent || providerId} uses the clip transcript and title to write a YouTube title, description, and social caption.`
+    : 'Choose any free-tier AI provider to write a YouTube title, description, and social caption from each clip.');
 }
 
 setting('ranking_provider').addEventListener('change', () => {
@@ -1144,17 +1244,8 @@ setting('ranking_provider').addEventListener('change', () => {
 setting('metadata_provider').addEventListener('change', () => {
   setting('metadata_model').value = '';
 });
-$('#ranking-key').addEventListener('input', event => {
-  providerKeys[setting('ranking_provider').value] = event.target.value;
-  updatePublishingSettings();
-});
-$('#metadata-key').addEventListener('input', event => {
-  const provider = publishingProvider();
-  providerKeys[provider] = event.target.value;
-  if (provider === setting('ranking_provider').value) $('#ranking-key').value = event.target.value;
-});
-const previewSettings = new Set(['vertical', 'layout', 'focus', 'captions', 'caption_style', 'caption_color',
-  'caption_outline', 'caption_position', 'titles', 'loudnorm', 'fades', 'progress_bar', 'watermark', 'whisper_model']);
+const previewSettings = new Set(['aspect', 'vertical', 'layout', 'focus', 'captions', 'caption_style', 'caption_color',
+  'caption_outline', 'caption_position', 'titles', 'loudnorm', 'denoise', 'fades', 'progress_bar', 'watermark', 'whisper_model']);
 document.addEventListener('change', event => {
   const key = event.target.dataset.k;
   if (!key) return;
@@ -1165,9 +1256,10 @@ document.addEventListener('change', event => {
   if (key === 'whisper_model') refreshCues();
 });
 
-// Import dialog and local folder navigation.
-let sourceMode = 'file';
+// Import dialog, browser upload, and server folder navigation.
+let sourceMode = 'upload';
 let pickingFile = false;
+let uploadingFile = false;
 let folderRequest = 0;
 let folder = null;
 const sourceField = () => $(sourceMode === 'youtube' ? '#youtube' : '#path');
@@ -1182,18 +1274,19 @@ function showImportForm() {
   $('#file-picker').hidden = true;
   $('#source-form').hidden = false;
   setText($('#import-heading'), 'Import media');
-  sourceField().focus();
+  if (sourceMode !== 'upload') sourceField().focus();
 }
 
 function selectSource(mode) {
   sourceMode = mode;
-  const youtube = mode === 'youtube';
   for (const button of $$('#source-choice [data-source]')) {
     button.setAttribute('aria-pressed', String(button.dataset.source === mode));
   }
-  $('#file-source').hidden = youtube;
-  $('#youtube-source').hidden = !youtube;
-  setText($('#scan-label'), youtube ? 'Fetch & scan' : 'Scan for highlights');
+  $('#upload-source').hidden = mode !== 'upload';
+  $('#file-source').hidden = mode !== 'file';
+  $('#youtube-source').hidden = mode !== 'youtube';
+  $('#scan').hidden = mode === 'upload';
+  setText($('#scan-label'), mode === 'youtube' ? 'Fetch & scan' : 'Scan for highlights');
   showError($('#source-error'), '');
 }
 
@@ -1203,33 +1296,100 @@ function openImport(mode) {
   showImportForm();
 }
 
-async function chooseLocalFile() {
-  if (busy() || pickingFile) return;
-  const field = $('#path');
-  pickingFile = true;
-  updateStatus(state.status);
-  try {
-    const {path} = await api('/api/pick-file', {path: field.value.trim()});
-    if (!path) return;
-    field.value = path;
-    openImport('file');
-  } catch (error) {
-    openImport('file');
-    showError($('#source-error'), `${error.message} Paste a file path or browse folders in the app.`);
-  } finally {
-    pickingFile = false;
-    updateStatus(state.status);
+async function uploadVideoFile(file) {
+  if (!file || busy() || uploadingFile) return;
+  const maxBytes = 500 * 1024 * 1024;
+  if (!/\.(mp4|mkv|mov|avi|webm|m4v|ts)$/i.test(file.name)) {
+    openImport('upload');
+    showError($('#source-error'), 'Unsupported video format. Upload .mp4, .mkv, .mov, .avi, .webm, .m4v, or .ts.');
+    return;
   }
+  if (file.size <= 0 || file.size > maxBytes) {
+    openImport('upload');
+    showError($('#source-error'), 'Video file must be between 1 byte and 500 MB.');
+    return;
+  }
+  uploadingFile = true;
+  if (!dialog.open) openImport('upload');
+  else selectSource('upload');
+  const progress = $('#upload-progress');
+  progress.hidden = false;
+  progress.value = 0;
+  showError($('#source-error'), '');
+  updateStatus(state.status);
+
+  try {
+    const { uploadId, chunkSize } = await api('/api/upload/init', { name: file.name, size: file.size });
+    const step = Math.min(chunkSize || 4 * 1024 * 1024, 4 * 1024 * 1024);
+    let offset = 0;
+    let index = 0;
+    while (offset < file.size) {
+      const end = Math.min(file.size, offset + step);
+      const res = await fetch(`/api/upload/chunk?id=${encodeURIComponent(uploadId)}&index=${index}`, {
+        method: 'POST',
+        headers: { 'X-Token': token, 'Content-Type': 'application/octet-stream' },
+        body: file.slice(offset, end),
+      });
+      const chunkResult = await readJsonSafe(res);
+      if (!res.ok) throw new Error(chunkResult.error || `Upload chunk failed (${res.status}).`);
+      offset = end;
+      index++;
+      progress.value = Math.round((offset / file.size) * 100);
+    }
+    const data = await api('/api/upload/complete', { uploadId });
+    $('#path').value = data.path;
+    addLog([`↑ Uploaded ${data.name} (${(data.size / 1048576).toFixed(1)} MB)`]);
+    uploadingFile = false;
+    progress.hidden = true;
+    updateStatus(state.status);
+    scanSource('file', data.path);
+  } catch (error) {
+    uploadingFile = false;
+    progress.hidden = true;
+    updateStatus(state.status);
+    showError($('#source-error'), error.message || 'Upload failed.');
+  }
+}
+
+$('#upload-input').addEventListener('change', event => {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (file) uploadVideoFile(file);
+});
+$('#upload-drop').addEventListener('click', () => {
+  if (!busy() && !uploadingFile) $('#upload-input').click();
+});
+for (const zone of [$('.library'), $('#upload-drop')]) {
+  zone.addEventListener('dragover', event => {
+    if (busy() || uploadingFile) return;
+    event.preventDefault();
+    zone.classList.add('is-dragover');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('is-dragover'));
+  zone.addEventListener('drop', event => {
+    zone.classList.remove('is-dragover');
+    if (busy() || uploadingFile) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    event.preventDefault();
+    uploadVideoFile(file);
+  });
 }
 
 document.addEventListener('click', event => {
   const menu = $('#import-options');
   const source = event.target.closest('[data-open-source]');
-  if (source && !busy() && !pickingFile) {
+  if (source && !busy() && !pickingFile && !uploadingFile) {
     menu.open = false;
     const mode = source.dataset.openSource;
-    if (mode === 'file') chooseLocalFile();
-    else openImport(mode === 'youtube' ? 'youtube' : 'file');
+    if (mode === 'upload') {
+      openImport('upload');
+      $('#upload-input').click();
+    } else if (mode === 'youtube') {
+      openImport('youtube');
+    } else {
+      openImport('file');
+    }
   } else if (!menu.contains(event.target)) {
     menu.open = false;
   }
@@ -1243,7 +1403,7 @@ $('#source-choice').addEventListener('click', event => {
   const source = event.target.closest('[data-source]');
   if (!source) return;
   selectSource(source.dataset.source);
-  sourceField().focus();
+  if (source.dataset.source !== 'upload') sourceField().focus();
 });
 $('#close-import').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
@@ -1280,7 +1440,6 @@ async function browseFolder(path) {
   }
 }
 
-$('#browse').addEventListener('click', chooseLocalFile);
 $('#browse-folders').addEventListener('click', () => {
   $('#source-form').hidden = true;
   $('#file-picker').hidden = false;
@@ -1376,7 +1535,6 @@ async function scanSource(mode, value) {
   try {
     if (!await saveDraft()) throw new Error(saveError || 'Could not save your current project.');
     const request = {[youtube ? 'url' : 'path']: value, settings: settings()};
-    if (request.settings.ranking_provider !== 'local') request.ranking_api_key = $('#ranking-key').value.trim();
     await api('/api/analyze', request);
     state.source = {mode, value};
     state.awaitingScanId = true;
@@ -1406,12 +1564,12 @@ function updateStatus(status) {
   state.status = status;
   const working = busy();
   const label = statusLabels[status] || status;
-  const importLocked = working || pickingFile;
-  setText($('#stxt'), pickingFile ? 'Waiting for the file picker' : label);
+  const importLocked = working || pickingFile || uploadingFile;
+  setText($('#stxt'), uploadingFile ? 'Uploading video…' : pickingFile ? 'Waiting for the file picker' : label);
   setText($('#activity-status'), label);
   $('#led').dataset.state = importLocked ? 'busy' : status;
   $('#import-options').hidden = importLocked;
-  for (const button of $$('[data-open-source], #scan, #browse, #browse-folders, #rescan, #source-choice button, #projects, [data-project]')) button.disabled = importLocked;
+  for (const button of $$('[data-open-source], #scan, #browse-folders, #rescan, #source-choice button, #projects, [data-project]')) button.disabled = importLocked;
   $('#compare-rankings').disabled = working || !state.analysis;
   updateDiscoveryControls();
   const step = ['done', 'exporting'].includes(status) ? 'export' : state.analysis ? 'review' : 'import';
@@ -1645,8 +1803,7 @@ $('#discovery-form').addEventListener('submit', async event => {
   updateDiscoveryControls();
   showError(status, 'Searching the transcript. Transcribing first if needed…');
   try {
-    const {picks, note} = await api('/api/discover', {prompt, scan_id: scanId, settings: current,
-      ranking_api_key: providerKeys[current.ranking_provider]?.trim() || ''});
+    const {picks, note} = await api('/api/discover', {prompt, scan_id: scanId, settings: current});
     if (request !== discoveryRequest) return;
     discoveryPicks = picks;
     renderDiscoveryPicks();
@@ -1683,7 +1840,14 @@ $('#discovery-picks').addEventListener('click', event => {
 });
 
 // Highlight selection and trim controls.
-const providerNames = {local: 'Local', gemini: 'Gemini', openrouter: 'OpenRouter Free'};
+const providerNames = {
+  local: 'Local',
+  gemini: 'Gemini Free Tier',
+  groq: 'Groq Free Tier',
+  openrouter: 'OpenRouter Free',
+  mistral: 'Mistral Free Tier',
+  cerebras: 'Cerebras Free Tier',
+};
 
 function clipPayload(moment) {
   const {id, start, end, title, selected, ranges, caption_edits = {}} = moment;
@@ -1856,6 +2020,31 @@ $('#alt-list').addEventListener('click', event => {
   updateClips();
   if (commitEdit(before)) refreshPreview();
 });
+$('#ai-titles-btn').addEventListener('click', async () => {
+  const moment = activeMoment();
+  if (!moment || busy()) return;
+  const btn = $('#ai-titles-btn');
+  const note = $('#ai-title-status');
+  btn.disabled = true;
+  note.hidden = false;
+  setText(note, 'Generating punchy AI hook titles…');
+  try {
+    const data = await api('/api/ai-titles', {scan_id: state.scanId, clip: clipPayload(moment), settings: settings()});
+    const before = draftSnapshot();
+    moment.title = data.title || moment.title;
+    moment.alt_titles = data.alt_titles || [];
+    renderClipEditor();
+    updateClips();
+    if (commitEdit(before)) refreshPreview();
+    note.hidden = false;
+    setText(note, `Generated with ${data.provider || 'AI'}.`);
+  } catch (error) {
+    note.hidden = false;
+    setText(note, error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 const roundTime = time => Math.round(time * 1000000) / 1000000;
 
@@ -1989,6 +2178,30 @@ $('#part-order').addEventListener('click', event => {
   if (button.id !== 'remove-part') parts.splice(index, 0, part);
   changeParts(parts, Math.min(index, parts.length - 1), draftSnapshot());
 });
+$('#trim-silences').addEventListener('click', async () => {
+  const moment = activeMoment();
+  if (!moment || busy()) return;
+  const btn = $('#trim-silences');
+  const status = $('#silence-status');
+  btn.disabled = true;
+  status.hidden = false;
+  setText(status, 'Detecting pauses with FFmpeg…');
+  try {
+    const before = draftSnapshot();
+    const res = await api('/api/trim-silences', {scan_id: state.scanId, clip: clipPayload(moment)});
+    if (res.removed_seconds > 0 && Array.isArray(res.ranges) && res.ranges.length) {
+      changeParts(res.ranges, 0, before);
+      status.hidden = false;
+      setText(status, `Removed ${res.removed_seconds}s across ${res.ranges.length} part(s).`);
+    } else {
+      setText(status, res.message || 'No significant pauses found to trim.');
+    }
+  } catch (error) {
+    setText(status, error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 let trimDrag = null;
 for (const handle of $$('[data-trim]')) {
@@ -2050,24 +2263,14 @@ $('#compare-rankings').addEventListener('click', () => {
   $('#ranking-columns').innerHTML = Object.entries(providerNames).map(([provider, label]) => `
     <section class="ranking-column" data-ranking-column="${provider}">
       <h3>${label}</h3>
-      ${provider === 'local' ? '' : `<label class="field">${label} API key
-        <input type="password" autocomplete="off" spellcheck="false" data-compare-key="${provider}" placeholder="Use environment key"></label>
+      ${provider === 'local' ? '' : `<p class="note">${escapeHtml(providerHintText(provider))}</p>
         <button type="button" data-run-ranking>Run ${label}</button>`}
       <p class="note" data-ranking-note role="status"></p>
       <button type="button" data-apply-ranking aria-label="Use ${label} picks" hidden>Use these picks</button>
       <ol class="rank-picks"></ol>
     </section>`).join('');
-  for (const field of $$('[data-compare-key]')) field.value = providerKeys[field.dataset.compareKey] || '';
   for (const provider of Object.keys(providerNames)) renderRankingColumn(provider, comparing === provider ? 'Ranking this scan…' : '');
   rankingDialog.showModal();
-});
-
-rankingDialog.addEventListener('input', event => {
-  const provider = event.target.dataset.compareKey;
-  if (!provider) return;
-  providerKeys[provider] = event.target.value;
-  if (setting('ranking_provider').value === provider) $('#ranking-key').value = event.target.value;
-  updatePublishingSettings();
 });
 
 rankingDialog.addEventListener('click', async event => {
@@ -2116,7 +2319,7 @@ rankingDialog.addEventListener('click', async event => {
   let message = '';
   try {
     const model = setting('ranking_provider').value === provider ? setting('ranking_model').value : '';
-    const result = await api('/api/compare', {provider, model, scan_id: scanId, ranking_api_key: providerKeys[provider]?.trim() || ''});
+    const result = await api('/api/compare', {provider, model, scan_id: scanId});
     if (scanId === state.scanId && state.analysis) {
       const previous = state.analysis.rankings[provider];
       if (result.picks.length || !previous?.picks.length) state.analysis.rankings[provider] = result;
@@ -2146,6 +2349,7 @@ function resetCues() {
   $('#cue-list').replaceChildren();
   $('#cue-clip').hidden = true;
   $('#generate-cues').hidden = true;
+  $('#translate-row').hidden = true;
   setText($('#cue-status'), 'Select a clip to edit its captions.');
 }
 
@@ -2173,15 +2377,17 @@ async function refreshCues(generate = false) {
   $('#cue-clip').hidden = false;
   setText($('#cue-clip'), `Clip ${clipNumber(state.activeClip)}`);
   $('#generate-cues').hidden = true;
-  setText($('#cue-status'), generate ? 'Transcribing the source with local Whisper…' : 'Loading caption cues…');
+  $('#translate-row').hidden = true;
+  setText($('#cue-status'), generate ? 'Transcribing speech with free-tier AI…' : 'Loading caption cues…');
   try {
     const result = await api('/api/captions', {scan_id: state.scanId, clip: clipPayload(moment), settings: settings(), generate});
     if (request !== cueRequest) return;
     visibleCues = result.cues;
     $('#generate-cues').hidden = !result.needs_transcription;
+    $('#translate-row').hidden = !visibleCues.length;
     const message = result.needs_transcription
-      ? generate ? 'Whisper could not transcribe the source. Check Activity and try again.' : 'Generate timed captions with local Whisper.'
-      : result.message || 'Edit the text or press Enter for a line break. The preview updates when you leave the field.';
+      ? generate ? 'Could not transcribe speech. Configure GROQ_API_KEY or GEMINI_API_KEY in Settings > Secrets and retry.' : 'Transcribe speech with free-tier AI to generate timed captions.'
+      : result.message || 'Edit the text or translate to another language. The preview updates when you leave the field.';
     setText($('#cue-status'), message);
     $('#cue-list').innerHTML = result.cues.map((cue, index) => `
       <div class="cue-row" data-cue="${index}">
@@ -2205,6 +2411,31 @@ async function refreshCues(generate = false) {
 }
 
 $('#generate-cues').addEventListener('click', () => refreshCues(true));
+$('#translate-cues').addEventListener('click', async () => {
+  const moment = activeMoment();
+  if (!moment || !visibleCues.length || busy()) return;
+  const btn = $('#translate-cues');
+  const language = $('#translate-lang').value;
+  btn.disabled = true;
+  setText($('#cue-status'), `Translating captions into ${language}…`);
+  try {
+    const before = draftSnapshot();
+    const res = await api('/api/translate-captions', {
+      scan_id: state.scanId,
+      language,
+      cues: visibleCues.map(c => ({id: c.id, text: c.edit_text ?? c.text})),
+      settings: settings(),
+    });
+    moment.caption_edits = {...(moment.caption_edits || {}), ...(res.edits || {})};
+    if (commitEdit(before) && setting('captions').checked) refreshPreview();
+    await refreshCues();
+    setText($('#cue-status'), `Translated ${Object.keys(res.edits || {}).length} captions into ${language} via ${res.provider || 'AI'}.`);
+  } catch (error) {
+    setText($('#cue-status'), error.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
 function editCue(event) {
   if (!event.target.matches('[data-cue-text]')) return;
   const field = event.target;
@@ -2325,7 +2556,9 @@ async function requestPreview() {
     const result = await api('/api/preview', {scan_id: state.scanId, clip: clipPayload(activeMoment()), settings: settings()});
     if (revision !== previewRevision) return;
     preview = result;
-    $('#output-frame').dataset.wide = !result.vertical;
+    const aspect = result.aspect || (result.vertical ? '9:16' : '16:9');
+    $('#output-frame').dataset.aspect = aspect;
+    $('#output-frame').dataset.wide = String(aspect === '16:9');
     exportVideo.muted = video.muted;
     exportVideo.src = media(result.url);
     if (setting('captions').checked && !$('#generate-cues').hidden) refreshCues();
@@ -2464,7 +2697,7 @@ function play() {
 $('#preview-clip').addEventListener('click', () => {
   const moment = activeMoment();
   const [first, second] = clipParts(moment);
-  const follow = setting('vertical').checked && $('#layout input:checked').value === 'follow';
+  const follow = setting('aspect').value !== '16:9' && $('#layout input:checked').value === 'follow';
   if (state.previewMode === 'source' && (second || follow || !canSeek())) {
     setPreviewMode('export', true);
   } else {
@@ -2705,8 +2938,7 @@ $('#export').addEventListener('click', async () => {
   state.revision++;
   updateStatus(state.status);
   try {
-    await api('/api/export', {settings: settings(), moments: moments().map(clipPayload), scan_id: state.scanId,
-      metadata_api_key: providerKeys[publishingProvider()]?.trim() || ''});
+    await api('/api/export', {settings: settings(), moments: moments().map(clipPayload), scan_id: state.scanId});
     clearResults();
     updateStatus('exporting');
     updateProgress(0);
@@ -2723,6 +2955,7 @@ $('#export').addEventListener('click', async () => {
 function clearResults() {
   state.results = null;
   $('#res').replaceChildren();
+  $('#download-zip').hidden = true;
   $('#outpath').hidden = true;
   setText($('#result-count'), '0');
   setText($('#exports-message'), 'Export selected highlights to preview and download your clips here.');
@@ -2734,6 +2967,7 @@ const publishingFields = {youtube_title: 'YouTube title', youtube_description: '
 
 function showResults(job) {
   state.results = job.results;
+  $('#download-zip').hidden = !job.results.length;
   $('#res').innerHTML = job.results.map((result, index) => {
     const url = media('/media/clip/' + encodeURIComponent(result.file));
     const poster = result.thumb ? `poster="${media('/media/clip/' + encodeURIComponent(result.thumb))}"` : '';
@@ -2784,7 +3018,8 @@ applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
 updateSettingsControls();
 renderTimeline();
 updateTransport();
-addLog(['Local Video Clipper is ready. Choose a video file or YouTube link.']);
+addLog(['Local Video Clipper is ready. Upload a video file, pick a server file, or paste a YouTube link.']);
+loadProviders();
 updateStatus('idle');
 poll();
 </script>
